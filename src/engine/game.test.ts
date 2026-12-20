@@ -1,0 +1,176 @@
+import { describe, expect, test } from 'vitest';
+import { aiAction, newMemo } from './ai';
+import {
+  applyAction, createGame, findSets, isValidSet, reinforcementsFor, risingValue, setValue, territoryCount,
+  type AiLevel, type Card, type GameState, type PlayerConfig,
+} from './game';
+import { MAP, TERRITORY_COUNT } from './map';
+import { winProbability } from './odds';
+
+const ai = (level: AiLevel, name: string = level): PlayerConfig => ({ name, kind: 'ai', level });
+
+/** Eine ganze Partie nur mit Computergegnern */
+function playOut(g: GameState, maxSteps = 20000): GameState {
+  const memo = newMemo();
+  for (let i = 0; i < maxSteps && g.phase.kind !== 'ended'; i++) g = applyAction(g, aiAction(g, memo));
+  return g;
+}
+
+describe('Karte', () => {
+  test('alle Gebiete sind verbunden und haben Nachbarn', () => {
+    const seen = new Set([0]);
+    const queue = [0];
+    while (queue.length) for (const n of MAP.territories[queue.shift()!].neighbors) if (!seen.has(n)) (seen.add(n), queue.push(n));
+    expect(seen.size).toBe(TERRITORY_COUNT);
+    for (const t of MAP.territories) {
+      expect(t.cells.length).toBeGreaterThanOrEqual(5);
+      for (const n of t.neighbors) expect(MAP.territories[n].neighbors).toContain(t.id);
+    }
+  });
+});
+
+describe('Spielbeginn', () => {
+  test('Gebiete werden gleichmäßig verteilt, Startarmeen stimmen', () => {
+    const g = createGame([ai('easy'), ai('easy'), ai('easy')], 1);
+    const counts = [0, 1, 2].map((p) => territoryCount(g, p));
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    expect(g.phase.kind).toBe('setup');
+    if (g.phase.kind !== 'setup') return;
+    for (let p = 0; p < 3; p++) expect(g.phase.remaining[p] + territoryCount(g, p)).toBe(35);
+  });
+
+  test('zufällige Aufstellung startet direkt mit dem ersten Zug', () => {
+    const g = createGame([ai('easy'), ai('easy')], 2, { setup: 'random' });
+    expect(g.phase.kind).toBe('reinforce');
+    const total = g.armies.reduce((s, a) => s + a, 0);
+    expect(total).toBe(80);
+  });
+
+  test('Aufstellung reihum in Dreierschritten', () => {
+    let g = createGame([ai('easy'), ai('easy')], 3);
+    const first = g.current;
+    const t = g.owner.indexOf(first);
+    g = applyAction(g, { type: 'place', territory: t, count: 2 });
+    expect(g.current).toBe(first);
+    g = applyAction(g, { type: 'place', territory: t });
+    expect(g.current).not.toBe(first);
+    expect(g.armies[t]).toBe(4);
+  });
+});
+
+describe('Verstärkung', () => {
+  test('Gebiete / 3, mindestens 3, plus Kontinente', () => {
+    const g = createGame([ai('easy'), ai('easy')], 4, { setup: 'random' });
+    g.owner = g.owner.map(() => 1);
+    for (const t of MAP.continents[6].territories) g.owner[t] = 0; // Perleninseln
+    expect(reinforcementsFor(g, 0)).toEqual({ base: 3, continents: 2, total: 5 });
+    expect(reinforcementsFor(g, 1).base).toBe(Math.floor((TERRITORY_COUNT - 4) / 3));
+  });
+
+  test('Setzen und Zurücknehmen', () => {
+    let g = createGame([ai('easy'), ai('easy')], 5, { setup: 'random' });
+    const t = g.owner.indexOf(g.current);
+    const before = g.armies[t];
+    g = applyAction(g, { type: 'place', territory: t, count: 2 });
+    g = applyAction(g, { type: 'unplace', territory: t });
+    expect(g.armies[t]).toBe(before + 1);
+    expect(() => applyAction(g, { type: 'endReinforce' })).toThrow();
+  });
+});
+
+describe('Karten', () => {
+  const c = (id: number, symbol: Card['symbol'], territory: number | null = id): Card => ({ id, symbol, territory });
+  test('gültige Sets', () => {
+    expect(isValidSet([c(1, 'infantry'), c(2, 'infantry'), c(3, 'infantry')])).toBe(true);
+    expect(isValidSet([c(1, 'infantry'), c(2, 'cavalry'), c(3, 'artillery')])).toBe(true);
+    expect(isValidSet([c(1, 'infantry'), c(2, 'infantry'), c(3, 'cavalry')])).toBe(false);
+    expect(isValidSet([c(1, 'infantry'), c(2, 'cavalry'), c(3, 'joker', null)])).toBe(true);
+  });
+  test('fünf Karten enthalten immer ein Set', () => {
+    const syms: Card['symbol'][] = ['infantry', 'cavalry', 'artillery'];
+    for (let mask = 0; mask < 3 ** 5; mask++) {
+      const hand = Array.from({ length: 5 }, (_, i) => c(i, syms[Math.floor(mask / 3 ** i) % 3]));
+      expect(findSets(hand).length).toBeGreaterThan(0);
+    }
+  });
+  test('Werte steigen, feste Werte nach Symbol', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(risingValue)).toEqual([4, 6, 8, 10, 12, 15, 20, 25]);
+    const g = createGame([ai('easy'), ai('easy')], 6, { cardValues: 'fixed' });
+    expect(setValue(g, [c(1, 'artillery'), c(2, 'artillery'), c(3, 'joker', null)])).toBe(8);
+    expect(setValue(g, [c(1, 'infantry'), c(2, 'cavalry'), c(3, 'joker', null)])).toBe(10);
+    expect(setValue(g, [c(1, 'infantry'), c(2, 'infantry'), c(3, 'infantry')])).toBe(4);
+  });
+});
+
+describe('Kampf', () => {
+  test('Gewinnchancen', () => {
+    expect(winProbability(1, 1)).toBeCloseTo(15 / 36, 5);
+    expect(winProbability(10, 1)).toBeGreaterThan(0.99);
+    expect(winProbability(5, 5)).toBeGreaterThan(0.4);
+    expect(winProbability(5, 5)).toBeLessThan(0.6);
+  });
+
+  test('Eroberung: nachrücken, Karte am Zugende', () => {
+    let g = createGame([ai('easy'), ai('easy')], 7, { setup: 'random' });
+    const p = g.current;
+    // Ein eigenes Gebiet mit gegnerischem Nachbarn stark machen
+    const from = MAP.territories.find((t) => g.owner[t.id] === p && t.neighbors.some((n) => g.owner[n] !== p))!.id;
+    const to = MAP.territories[from].neighbors.find((n) => g.owner[n] !== p)!;
+    g.armies[from] = 60;
+    g.armies[to] = 1;
+    if (g.phase.kind === 'reinforce') g.phase.armies = 0;
+    g = applyAction(g, { type: 'endReinforce' });
+    g = applyAction(g, { type: 'blitz', from, to });
+    expect(g.owner[to]).toBe(p);
+    expect(g.phase.kind).toBe('occupy');
+    if (g.phase.kind !== 'occupy') return;
+    const max = g.phase.max;
+    g = applyAction(g, { type: 'occupy', count: 999 });
+    expect(g.armies[to]).toBe(max);
+    expect(g.armies[from]).toBe(1);
+    g = applyAction(g, { type: 'endAttack' });
+    g = applyAction(g, { type: 'endTurn' });
+    expect(g.players[p].cards.length).toBe(1);
+    expect(g.current).not.toBe(p);
+  });
+
+  test('Verlegen nur über eigene Gebiete', () => {
+    let g = createGame([ai('easy'), ai('easy')], 8, { setup: 'random' });
+    if (g.phase.kind === 'reinforce') g.phase.armies = 0;
+    g = applyAction(g, { type: 'endReinforce' });
+    g = applyAction(g, { type: 'endAttack' });
+    const p = g.current;
+    const enemy = g.owner.findIndex((o) => o !== p);
+    const own = g.owner.indexOf(p);
+    g.armies[own] = 5;
+    expect(() => applyAction(g, { type: 'fortify', from: own, to: enemy, count: 1 })).toThrow();
+  });
+});
+
+describe('Computergegner', () => {
+  test('Partien laufen bis zum Ende – alle Stufen, 2 bis 6 Spieler', () => {
+    const levels: AiLevel[] = ['easy', 'medium', 'hard'];
+    for (let n = 2; n <= 6; n++) {
+      for (let seed = 0; seed < 3; seed++) {
+        const g = playOut(createGame(Array.from({ length: n }, (_, i) => ai(levels[(i + seed) % 3], `KI ${i}`)), 100 * n + seed));
+        expect(g.phase.kind).toBe('ended');
+        expect(g.armies.every((a) => a >= 1)).toBe(true);
+      }
+    }
+  });
+
+  test('Schwer schlägt Leicht und Mittel meistens', () => {
+    const wins = { easy: 0, medium: 0, hard: 0 };
+    let turns = 0;
+    const games = 30;
+    for (let seed = 0; seed < games; seed++) {
+      const order: AiLevel[] = (['easy', 'medium', 'hard'] as AiLevel[]).sort(() => 0.5 - ((seed * 7919) % 13) / 13);
+      const g = playOut(createGame(order.map((l) => ai(l)), 5000 + seed));
+      if (g.phase.kind === 'ended') wins[g.players[g.phase.winner].level]++;
+      turns += g.turn;
+    }
+    console.log('Siege', wins, 'Ø Runden', (turns / games).toFixed(1));
+    expect(wins.hard).toBeGreaterThan(wins.easy);
+    expect(wins.hard).toBeGreaterThanOrEqual(wins.medium);
+  });
+});
