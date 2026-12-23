@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { aiAction, newMemo } from './ai';
 import {
   applyAction, createGame, findSets, isValidSet, reinforcementsFor, risingValue, setValue, territoryCount,
@@ -7,6 +7,14 @@ import {
 import { MAP, TERRITORY_COUNT, WELT_FEHLER } from './map';
 import { winProbability } from './odds';
 import { createRng } from './rng';
+
+// Die leichte KI würfelt mit Math.random – festgelegt, damit jeder Lauf gleich ist
+beforeEach(() => {
+  vi.spyOn(Math, 'random').mockImplementation(createRng(42));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const ai = (level: AiLevel, name: string = level): PlayerConfig => ({ name, kind: 'ai', level });
 
@@ -17,11 +25,12 @@ function playOut(g: GameState, maxSteps = 20000): GameState {
   return g;
 }
 
-describe('Karte aus welt/welt.json', () => {
-  test('die Beispielwelt ist gültig und vollständig verbunden', () => {
+describe('Karte', () => {
+  test('ist gültig und vollständig verbunden, Nachbarn gelten in beide Richtungen', () => {
     expect(WELT_FEHLER).toEqual([]);
-    expect(TERRITORY_COUNT).toBe(49);
-    expect(MAP.continents.map((k) => k.name)).toEqual(['Nebelland', 'Frostmark', 'Grünmark', 'Kronland', 'Asgaris', 'Sonnenküste', 'Austrenia']);
+    expect(TERRITORY_COUNT).toBeGreaterThan(0);
+    // Jedes Gebiet gehört zu genau einem Kontinent
+    expect(MAP.continents.flatMap((k) => k.territories).sort((a, b) => a - b)).toEqual(MAP.territories.map((t) => t.id));
     expect(MAP.figures.length).toBeGreaterThanOrEqual(6);
     const seen = new Set([0]);
     const queue = [0];
@@ -40,7 +49,7 @@ describe('Karte aus welt/welt.json', () => {
     }
   });
 
-  test('Kartensymbole kommen aus der Tabelle', () => {
+  test('Kartensymbole kommen aus der Welt', () => {
     const g = createGame([ai('easy'), ai('easy')], 4);
     for (const c of g.deck) if (c.territory !== null) expect(c.symbol).toBe(MAP.territories[c.territory].symbol);
     expect(g.deck.filter((c) => c.symbol === 'joker').length).toBe(2);
@@ -86,10 +95,19 @@ describe('Spielbeginn', () => {
 describe('Verstärkung', () => {
   test('Gebiete / 3, mindestens 3, plus Kontinente', () => {
     const g = createGame([ai('easy'), ai('easy')], 4, { setup: 'random' });
+    // Jeder Kontinent einmal: Spieler 0 besitzt genau ihn, Spieler 1 den Rest
+    for (const k of MAP.continents) {
+      g.owner = g.owner.map(() => 1);
+      for (const t of k.territories) g.owner[t] = 0;
+      const base = Math.max(3, Math.floor(k.territories.length / 3));
+      expect(reinforcementsFor(g, 0)).toEqual({ base, continents: k.bonus, total: base + k.bonus });
+      const rest = TERRITORY_COUNT - k.territories.length;
+      expect(reinforcementsFor(g, 1).base).toBe(Math.max(3, Math.floor(rest / 3)));
+    }
+    // Fehlt ein Gebiet, gibt es keinen Bonus
     g.owner = g.owner.map(() => 1);
-    for (const t of MAP.continents[6].territories) g.owner[t] = 0; // Austrenia
-    expect(reinforcementsFor(g, 0)).toEqual({ base: 3, continents: 2, total: 5 });
-    expect(reinforcementsFor(g, 1).base).toBe(Math.floor((TERRITORY_COUNT - 4) / 3));
+    for (const t of MAP.continents[0].territories.slice(1)) g.owner[t] = 0;
+    expect(reinforcementsFor(g, 0).continents).toBe(0);
   });
 
   test('Setzen und Zurücknehmen', () => {
@@ -185,8 +203,6 @@ describe('Computergegner', () => {
   });
 
   test('Schwer schlägt Leicht und Mittel meistens', () => {
-    // Die leichte KI würfelt mit Math.random – für einen reproduzierbaren Test festlegen
-    const random = vi.spyOn(Math, 'random').mockImplementation(createRng(42));
     const wins = { easy: 0, medium: 0, hard: 0 };
     let turns = 0;
     const games = 90;
@@ -197,7 +213,6 @@ describe('Computergegner', () => {
       turns += g.turn;
     }
     console.log('Siege', wins, 'Ø Runden', (turns / games).toFixed(1));
-    random.mockRestore();
     expect(wins.hard).toBeGreaterThan(wins.easy);
     expect(wins.hard).toBeGreaterThan(wins.medium);
   });

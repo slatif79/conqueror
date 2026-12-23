@@ -1,13 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiAction, newMemo } from '../engine/ai';
 import { actor, type GameState } from '../engine/game';
 import { MAP, MAP_ID } from '../engine/map';
+import { createRng } from '../engine/rng';
 import { HIDDEN_CARD, viewFor } from '../engine/view';
 import { AWAY_TAKEOVER_MS, PAUSED_TTL_MS, RESUME_COUNTDOWN_MS, ROOM_TTL_MS } from './protocol';
 import {
   act, aiControls, chooseFigure, configure, connected, createRoom, disconnected, expired, join, missingSeats, nextWake, pause, resume,
   roomInfo, RoomError, start, tick,
 } from './room';
+
+// Startspieler, Verteilung und leichte KI hängen an Math.random – festgelegt, damit jeder Lauf gleich ist
+const seedRandom = (seed: number) => vi.spyOn(Math, 'random').mockImplementation(createRng(seed));
+beforeEach(() => {
+  seedRandom(42);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 let n = 0;
 const tok = () => `t${++n}`;
@@ -98,26 +108,33 @@ describe('Online-Raum', () => {
   });
 
   it('KI wartet ihre Zeit ab und plant jeden Spielstand nur einmal', () => {
-    const d = createRoom('ABCDE', 0);
-    join(d, 'Anna', undefined, tok);
-    configure(d, 0, 2, [{ kind: 'open', level: 'medium' }, { kind: 'ai', level: 'medium' }], { options: { setup: 'random' } });
-    start(d, 0, 0);
-    // Bis die KI dran ist, spielt Anna nicht – also so lange Zug beenden lassen
-    while (actor(d.game!) !== 1) {
-      const g = d.game!;
-      if (g.phase.kind === 'reinforce') act(d, 0, { type: 'place', territory: ownTerritory(g), count: g.phase.armies }, 1);
-      else act(d, 0, { type: g.phase.kind === 'attack' ? 'endAttack' : g.phase.kind === 'fortify' ? 'endTurn' : 'endReinforce' }, 1);
+    const starters = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      seedRandom(seed);
+      const d = createRoom('ABCDE', 0);
+      join(d, 'Anna', undefined, tok);
+      configure(d, 0, 2, [{ kind: 'open', level: 'medium' }, { kind: 'ai', level: 'medium' }], { options: { setup: 'random' } });
+      start(d, 0, 0);
+      starters.add(actor(d.game!));
+      // Beginnt Anna, setzt sie alles und beendet ihren Zug, bis die KI dran ist
+      while (actor(d.game!) !== 1) {
+        const { phase } = d.game!;
+        if (phase.kind === 'reinforce' && phase.armies > 0) act(d, 0, { type: 'place', territory: ownTerritory(d.game!), count: phase.armies }, 1);
+        else act(d, 0, { type: phase.kind === 'attack' ? 'endAttack' : phase.kind === 'fortify' ? 'endTurn' : 'endReinforce' }, 1);
+      }
+      const due = d.aiDueAt!;
+      expect(due).toBeGreaterThan(1);
+      // Verbindungswechsel verschieben den Wecker nicht
+      connected(d, 0, 2);
+      expect(d.aiDueAt).toBe(due);
+      const g = d.game;
+      expect(tick(d, due - 1)).toBe(false);
+      expect(d.game).toBe(g);
+      expect(tick(d, due)).toBe(true);
+      expect(d.game!.seq).toBe(g!.seq + 1);
     }
-    const due = d.aiDueAt!;
-    expect(due).toBeGreaterThan(1);
-    // Verbindungswechsel verschieben den Wecker nicht
-    connected(d, 0, 2);
-    expect(d.aiDueAt).toBe(due);
-    const g = d.game;
-    expect(tick(d, due - 1)).toBe(false);
-    expect(d.game).toBe(g);
-    expect(tick(d, due)).toBe(true);
-    expect(d.game!.seq).toBe(g!.seq + 1);
+    // Beide Fälle kamen vor: Mensch beginnt, KI beginnt
+    expect(starters.size).toBe(2);
   });
 
   it('Rückkehr beendet die Übernahme; Lobby-Abgang macht den Platz frei', () => {

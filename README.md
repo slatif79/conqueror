@@ -16,7 +16,7 @@ Die Welt (in der Beispielkonfiguration 49 Gebiete auf 7 Kontinenten) wird komple
 ```bash
 npm install
 npm run dev      # Entwicklungsserver
-npm test         # Regel- und KI-Tests (Vitest)
+npm test         # Regel- und KI-Tests (Vitest), mit eigener Testwelt statt welt.json
 npm run build    # statischer Build nach dist/
 ```
 
@@ -61,4 +61,5 @@ Aufbau:
 - `src/engine/` – Spiellogik ohne UI: Weltkarte (`map.ts`, aus der Konfiguration), Regeln (`game.ts`, rein funktional über `applyAction`), Gewinnchancen (`odds.ts`), Computergegner (`ai.ts`)
 - `src/online/` – Online-Raum (`room.ts`: Lobby, Züge, KI-Übernahme, Pause – ohne Cloudflare, mit Tests), Nachrichten (`protocol.ts`), Verbindung im Browser (`useRoom.ts`); `src/engine/view.ts` verdeckt fremde Karten
 - `server/` – Cloudflare Worker und Durable Object
+- `src/test/testwelt.ts` – feste kleine Welt für die Tests (`vitest.config.ts`); `welt/welt.json` selbst prüft der Build
 - `src/ui/` – React-Oberfläche (SVG-Karte mit Zoom/Pan, Würfel, Dialoge, Startbildschirm, Editor)
