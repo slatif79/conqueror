@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   armyCount, attackTargets, canAttackFrom, fortifyTargets, mustTrade, ownedContinents, QUICK_GOAL,
   reinforcementsFor, territoriesOf, territoryCount, type Action, type GameState,
@@ -8,12 +8,12 @@ import { winProbability } from '../engine/odds';
 import { BattleDice } from './BattleDice';
 import { CardsDialog, GameOver, LogDialog, RulesDialog } from './Dialogs';
 import { MapView, type Highlight } from './MapView';
-import { LEVEL_LABEL } from './SetupScreen';
+import { FigureImg, LEVEL_LABEL } from './SetupScreen';
 import { isSoundOn, setSoundEnabled } from './sound';
 
 type PlaceMode = 1 | 5 | 'all';
 
-function PlayerList({ game }: { game: GameState }) {
+function PlayerList({ game, seat, aiSeats, offlineSeats }: { game: GameState; seat?: number; aiSeats: number[]; offlineSeats: number[] }) {
   return (
     <div className="players">
       {game.players.map((pl, i) => {
@@ -21,8 +21,11 @@ function PlayerList({ game }: { game: GameState }) {
         return (
           <div key={i} className={`player ${i === game.current ? 'current' : ''} ${pl.alive ? '' : 'out'}`} style={{ borderColor: i === game.current ? pl.color : 'transparent' }}>
             <span className="dot" style={{ background: pl.color }} />
-            <span className="pname">{pl.name}</span>
+            <FigureImg figure={pl.figure} size={22} />
+            <span className="pname">{pl.name}{i === seat && <span className="muted"> (du)</span>}</span>
             {pl.kind === 'ai' && <span className="level-tag">{LEVEL_LABEL[pl.level]}</span>}
+            {pl.kind === 'human' && aiSeats.includes(i) && <span className="level-tag" title="Abwesend – die KI spielt für diesen Platz">🤖 KI</span>}
+            {pl.kind === 'human' && !aiSeats.includes(i) && offlineSeats.includes(i) && <span className="level-tag offline" title="Nicht verbunden">getrennt</span>}
             {pl.alive ? (
               <span className="pstats">
                 <span title="Gebiete">🏴 {territoryCount(game, i)}</span>
@@ -69,16 +72,29 @@ function ContinentLegend({ game, onHover }: { game: GameState; onHover: (k: numb
   );
 }
 
-export function GameScreen({ game, send, fast, onQuit }: {
+export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offlineSeats = [], serverError, status }: {
   game: GameState;
   send: (a: Action) => string | null;
-  fast: { on: boolean; toggle: () => void };
+  /** Nur am eigenen Gerät: Computergegner schneller */
+  fast?: { on: boolean; toggle: () => void };
   onQuit: (force?: boolean) => void;
+  /** Online: eigener Platz (sonst spielen alle Menschen an diesem Gerät) */
+  seat?: number;
+  /** Online: Plätze, die gerade die KI spielt, und Menschen ohne Verbindung */
+  aiSeats?: number[];
+  offlineSeats?: number[];
+  /** Online: Fehlermeldung des Servers (key wechselt bei jeder neuen Meldung) */
+  serverError?: { key: number; message: string } | null;
+  /** Online: Verbindungsanzeige und Pause-Knopf in der Kopfzeile */
+  status?: ReactNode;
 }) {
+  const online = seat !== undefined;
   const p = game.current;
   const me = game.players[p];
   const phase = game.phase;
-  const humanTurn = me.kind === 'human' && phase.kind !== 'ended';
+  const humanTurn = phase.kind !== 'ended' && (online ? p === seat && !aiSeats.includes(seat) : me.kind === 'human');
+  /** Wessen Karten gezeigt werden: online immer die eigenen, sonst die des Menschen am Zug */
+  const viewer = online ? seat : p;
   const [sel, setSel] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [count, setCount] = useState(1);
@@ -97,6 +113,10 @@ export function GameScreen({ game, send, fast, onQuit }: {
     if (phase.kind !== 'attack') setSel(null);
     if (phase.kind !== 'reinforce') setUndo([]);
   }, [phase.kind, p]);
+  // Meldungen des Servers wie eigene Fehler anzeigen
+  useEffect(() => {
+    if (serverError) setError(serverError.message);
+  }, [serverError?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!error) return;
     const t = setTimeout(() => setError(null), 3500);
@@ -201,7 +221,9 @@ export function GameScreen({ game, send, fast, onQuit }: {
   }, [game, p, humanTurn, phase, sel, target, hoverCont]);
 
   const battle = game.battle;
-  const flash = battle ? { t: battle.to, key: battle.id } : null;
+  const attack = battle
+    ? { key: battle.id, from: battle.from, to: battle.to, color: game.players[battle.attacker].color, conquered: battle.conquered }
+    : null;
   const turnKey = `${game.turn}-${p}`;
   const lastLog = game.log[game.log.length - 1];
 
@@ -224,10 +246,21 @@ export function GameScreen({ game, send, fast, onQuit }: {
       );
     }
     if (!humanTurn) {
+      const own = online ? game.players[seat] : null;
       return (
         <div className="phase">
-          <div className="status"><span className="dot" style={{ background: me.color }} /> <strong>{me.name}</strong> ist am Zug <span className="thinking">…</span></div>
+          <div className="status">
+            <span className="dot" style={{ background: me.color }} /> <strong>{me.name}</strong> ist am Zug
+            {online && aiSeats.includes(p) && me.kind === 'human' && <span className="muted small"> ({p === seat ? "die KI spielt für dich" : "vertreten durch die KI"})</span>}
+            <span className="thinking">…</span>
+          </div>
           {lastLog && <div className="muted small log-last">{lastLog.text}</div>}
+          {own && own.alive && (
+            <div className="buttons">
+              <button onClick={() => setDialog('cards')}>🂠 Deine Karten ({own.cards.length})</button>
+            </div>
+          )}
+          {own && !own.alive && <div className="muted small">Du bist ausgeschieden und schaust zu.</div>}
         </div>
       );
     }
@@ -372,7 +405,8 @@ export function GameScreen({ game, send, fast, onQuit }: {
         <h1>⚔ Conqueror</h1>
         <span className="muted small round">Runde {game.turn}{game.options.goal === 'quick' ? ` · Ziel ${QUICK_GOAL}/${TERRITORY_COUNT} Gebiete` : ''}</span>
         <div className="top-actions">
-          <button className={`icon-btn ${fast.on ? 'active' : ''}`} onClick={fast.toggle} title="Computergegner schneller">⏩</button>
+          {status}
+          {fast && <button className={`icon-btn ${fast.on ? 'active' : ''}`} onClick={fast.toggle} title="Computergegner schneller">⏩</button>}
           <button className="icon-btn" onClick={() => { setSoundEnabled(!sound); setSound(!sound); }} title="Ton">{sound ? '🔊' : '🔇'}</button>
           <button className="icon-btn" onClick={() => setDialog('log')} title="Verlauf">📜</button>
           <button className="icon-btn" onClick={() => setDialog('rules')} title="Spielregeln">?</button>
@@ -381,19 +415,21 @@ export function GameScreen({ game, send, fast, onQuit }: {
       </header>
       <div className="layout">
         <main className="main">
-          <MapView game={game} highlight={highlight} onTerritory={onTerritory} flash={flash} />
+          <MapView game={game} highlight={highlight} onTerritory={onTerritory} attack={attack} />
           {battle && (
             <div className="battle-corner">
               <BattleDice key={battle.id} game={game} battle={battle} />
             </div>
           )}
           {phase.kind !== 'setup' && phase.kind !== 'ended' && (
-            <div key={turnKey} className="turn-banner"><span style={{ color: me.color }}>{me.name}</span> ist am Zug</div>
+            <div key={turnKey} className="turn-banner">
+              {online && p === seat ? <span style={{ color: me.color }}>Du bist am Zug</span> : <><span style={{ color: me.color }}>{me.name}</span> ist am Zug</>}
+            </div>
           )}
           {error && <div className="toast error">{error}</div>}
         </main>
         <aside className="side">
-          <PlayerList game={game} />
+          <PlayerList game={game} seat={seat} aiSeats={aiSeats} offlineSeats={offlineSeats} />
           {phasePanel()}
           <ContinentLegend game={game} onHover={setHoverCont} />
         </aside>
@@ -401,7 +437,7 @@ export function GameScreen({ game, send, fast, onQuit }: {
       {dialog === 'cards' && (
         <CardsDialog
           game={game}
-          viewer={p}
+          viewer={viewer}
           canTrade={humanTurn && phase.kind === 'reinforce'}
           onTrade={(cards) => act({ type: 'trade', cards })}
           onClose={() => setDialog(null)}

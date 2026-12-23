@@ -25,18 +25,26 @@ function zoomAround(v: View, px: number, py: number, factor: number): View {
   return { scale, tx: px - (px - v.tx) * f, ty: py - (py - v.ty) * f };
 }
 
-export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>) {
+/**
+ * @param ignore Zeiger, die auf so einem Element beginnen, verschieben die Karte nicht (z. B. Ziehen im Editor)
+ */
+export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, ignore?: (target: Element) => boolean) {
   const [view, setView] = useState<View>(IDENTITY);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchDist = useRef<number | null>(null);
   /** true, sobald sich der Zeiger merklich bewegt hat – dann ist es kein Tippen mehr */
   const dragged = useRef(false);
+  const start = useRef({ x: 0, y: 0 });
+  const ignoreRef = useRef(ignore);
+  ignoreRef.current = ignore;
 
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
 
     const onDown = (e: PointerEvent) => {
+      if (ignoreRef.current && e.target instanceof Element && ignoreRef.current(e.target)) return;
+      if (pointers.current.size === 0) start.current = { x: e.clientX, y: e.clientY };
       pointers.current.set(e.pointerId, toSvg(svg, e.clientX, e.clientY));
       if (pointers.current.size === 1) dragged.current = false;
       pinchDist.current = null;
@@ -52,7 +60,8 @@ export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>) {
       if (pointers.current.size === 1) {
         const dx = cur.x - prev.x;
         const dy = cur.y - prev.y;
-        if (Math.hypot(dx, dy) > 0.02) dragged.current = true;
+        // Ab 5 Bildschirmpunkten Bewegung ist es ein Ziehen, kein Tippen
+        if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 5) dragged.current = true;
         setView((v) => ({ ...v, tx: v.tx + dx, ty: v.ty + dy }));
       } else if (pointers.current.size === 2) {
         dragged.current = true;

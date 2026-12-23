@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "conqueror",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Die Spielregeln laden die Welt aus „virtual:welt“ – auf dem Server aus welt.gen.json
+  "alias": { "virtual:welt": "./welt-modul.ts" },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "vars": {
+    // Seiten, die den Server benutzen dürfen (Komma-getrennt)
+    "ALLOWED_ORIGINS": "https://slatif79.github.io,http://localhost:5175,http://127.0.0.1:5175"
+  },
+  "observability": { "enabled": true }
+}

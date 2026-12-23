@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-interface ImportMetaEnv {
-  /** Adresse des Online-Servers, z. B. https://siedler-der-insel.example.workers.dev */
-  readonly VITE_SERVER_URL?: string;
+declare module 'virtual:welt' {
+  const welt: import('./welt/types').WeltModul;
+  export default welt;
 }

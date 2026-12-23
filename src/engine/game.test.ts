@@ -1,11 +1,12 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { aiAction, newMemo } from './ai';
 import {
   applyAction, createGame, findSets, isValidSet, reinforcementsFor, risingValue, setValue, territoryCount,
   type AiLevel, type Card, type GameState, type PlayerConfig,
 } from './game';
-import { MAP, TERRITORY_COUNT } from './map';
+import { MAP, TERRITORY_COUNT, WELT_FEHLER } from './map';
 import { winProbability } from './odds';
+import { createRng } from './rng';
 
 const ai = (level: AiLevel, name: string = level): PlayerConfig => ({ name, kind: 'ai', level });
 
@@ -16,16 +17,40 @@ function playOut(g: GameState, maxSteps = 20000): GameState {
   return g;
 }
 
-describe('Karte', () => {
-  test('alle Gebiete sind verbunden und haben Nachbarn', () => {
+describe('Karte aus welt/welt.json', () => {
+  test('die Beispielwelt ist gültig und vollständig verbunden', () => {
+    expect(WELT_FEHLER).toEqual([]);
+    expect(TERRITORY_COUNT).toBe(49);
+    expect(MAP.continents.map((k) => k.name)).toEqual(['Nebelland', 'Frostmark', 'Grünmark', 'Kronland', 'Asgaris', 'Sonnenküste', 'Austrenia']);
+    expect(MAP.figures.length).toBeGreaterThanOrEqual(6);
     const seen = new Set([0]);
     const queue = [0];
     while (queue.length) for (const n of MAP.territories[queue.shift()!].neighbors) if (!seen.has(n)) (seen.add(n), queue.push(n));
     expect(seen.size).toBe(TERRITORY_COUNT);
+    for (const t of MAP.territories) for (const n of t.neighbors) expect(MAP.territories[n].neighbors).toContain(t.id);
+  });
+
+  test('Kreise liegen im Bild ihrer Gruppe', () => {
     for (const t of MAP.territories) {
-      expect(t.cells.length).toBeGreaterThanOrEqual(5);
-      for (const n of t.neighbors) expect(MAP.territories[n].neighbors).toContain(t.id);
+      const im = MAP.images[MAP.continents[t.continent].image];
+      expect(t.center.x).toBeGreaterThanOrEqual(im.x);
+      expect(t.center.x).toBeLessThanOrEqual(im.x + im.width);
+      expect(t.center.y).toBeGreaterThanOrEqual(im.y);
+      expect(t.center.y).toBeLessThanOrEqual(im.y + im.height);
     }
+  });
+
+  test('Kartensymbole kommen aus der Tabelle', () => {
+    const g = createGame([ai('easy'), ai('easy')], 4);
+    for (const c of g.deck) if (c.territory !== null) expect(c.symbol).toBe(MAP.territories[c.territory].symbol);
+    expect(g.deck.filter((c) => c.symbol === 'joker').length).toBe(2);
+  });
+
+  test('Figuren: gewählte bleiben, die übrigen bekommen freie', () => {
+    const g = createGame([{ ...ai('easy'), figure: 2 }, ai('easy'), { ...ai('easy'), figure: 2 }, ai('easy')], 5);
+    expect(g.players[0].figure).toBe(2);
+    const figs = g.players.map((p) => p.figure);
+    expect(new Set(figs).size).toBe(4);
   });
 });
 
@@ -62,7 +87,7 @@ describe('Verstärkung', () => {
   test('Gebiete / 3, mindestens 3, plus Kontinente', () => {
     const g = createGame([ai('easy'), ai('easy')], 4, { setup: 'random' });
     g.owner = g.owner.map(() => 1);
-    for (const t of MAP.continents[6].territories) g.owner[t] = 0; // Perleninseln
+    for (const t of MAP.continents[6].territories) g.owner[t] = 0; // Austrenia
     expect(reinforcementsFor(g, 0)).toEqual({ base: 3, continents: 2, total: 5 });
     expect(reinforcementsFor(g, 1).base).toBe(Math.floor((TERRITORY_COUNT - 4) / 3));
   });
@@ -160,9 +185,11 @@ describe('Computergegner', () => {
   });
 
   test('Schwer schlägt Leicht und Mittel meistens', () => {
+    // Die leichte KI würfelt mit Math.random – für einen reproduzierbaren Test festlegen
+    const random = vi.spyOn(Math, 'random').mockImplementation(createRng(42));
     const wins = { easy: 0, medium: 0, hard: 0 };
     let turns = 0;
-    const games = 30;
+    const games = 90;
     for (let seed = 0; seed < games; seed++) {
       const order: AiLevel[] = (['easy', 'medium', 'hard'] as AiLevel[]).sort(() => 0.5 - ((seed * 7919) % 13) / 13);
       const g = playOut(createGame(order.map((l) => ai(l)), 5000 + seed));
@@ -170,7 +197,8 @@ describe('Computergegner', () => {
       turns += g.turn;
     }
     console.log('Siege', wins, 'Ø Runden', (turns / games).toFixed(1));
+    random.mockRestore();
     expect(wins.hard).toBeGreaterThan(wins.easy);
-    expect(wins.hard).toBeGreaterThanOrEqual(wins.medium);
+    expect(wins.hard).toBeGreaterThan(wins.medium);
   });
 });

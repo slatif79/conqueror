@@ -8,18 +8,26 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "welt:server": "node scripts/welt-server.ts",
+    "server:dev": "node scripts/welt-server.ts && wrangler dev --config server/wrangler.jsonc --port 8788",
+    "server:deploy": "node scripts/welt-server.ts && wrangler deploy --config server/wrangler.jsonc",
+    "server:typecheck": "node scripts/welt-server.ts && tsc -p server/tsconfig.json"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "image-size": "^2.4.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "wrangler": "^4.176.1"
   }
 }

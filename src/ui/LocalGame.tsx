@@ -3,6 +3,7 @@ import { newMemo } from '../engine/ai';
 import { applyAction, GameError, type Action, type GameState } from '../engine/game';
 import { applyAi, planAi } from '../engine/pacing';
 import { GameScreen } from './GameScreen';
+import { MAP_ID } from '../engine/map';
 
 export const SAVE_KEY = 'conqueror.save';
 
@@ -15,7 +16,7 @@ export function LocalGame({ initial, onQuit }: { initial: GameState; onQuit: (fo
 
   useEffect(() => {
     if (game.phase.kind === 'ended') localStorage.removeItem(SAVE_KEY);
-    else localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+    else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...game, mapId: MAP_ID }));
   }, [game]);
 
   const send = (action: Action): string | null => {

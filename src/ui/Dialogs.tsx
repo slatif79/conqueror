@@ -184,11 +184,11 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
         <h3>Kontinente</h3>
         <ul className="cont-list">
           {MAP.continents.map((k) => (
-            <li key={k.id}><span className="swatch" style={{ background: k.color }} /> {k.name}: {k.territories.length} Gebiete, +{k.bonus} pro Zug</li>
+            <li key={k.id}>{k.name}: {k.territories.length} Gebiete, +{k.bonus} pro Zug</li>
           ))}
         </ul>
         <h3>Bedienung</h3>
-        <p>Karte ziehen zum Verschieben, Mausrad oder zwei Finger zum Zoomen. Tippe auf ein gegnerisches Gebiet, um direkt aus dem stärksten Nachbargebiet anzugreifen.</p>
+        <p>Karte ziehen zum Verschieben, Mausrad oder zwei Finger zum Zoomen. Ein Gebiet wählst du über seinen Kreis mit der Armeezahl (auch knapp daneben). Tippe auf ein gegnerisches Gebiet, um direkt aus dem stärksten Nachbargebiet anzugreifen.</p>
       </div>
     </Modal>
   );

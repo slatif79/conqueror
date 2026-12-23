@@ -13,6 +13,8 @@ export interface PlayerConfig {
   name: string;
   kind: PlayerKind;
   level: AiLevel;
+  /** Spielfigur (Index in MAP.figures); fehlt sie, bekommt der Spieler eine freie */
+  figure?: number;
 }
 
 export interface Card {
@@ -23,6 +25,7 @@ export interface Card {
 }
 
 export interface Player extends PlayerConfig {
+  figure: number;
   color: string;
   cards: Card[];
   alive: boolean;
@@ -96,6 +99,8 @@ export interface GameState {
   stats: Stats[];
   /** Laufende Nummer für jede Aktion (für Anzeige-Effekte) */
   seq: number;
+  /** Zu welcher Karte der Spielstand gehört (zum Prüfen beim Fortsetzen) */
+  mapId?: string;
 }
 
 export type Action =
@@ -241,7 +246,18 @@ export function createGame(configs: PlayerConfig[], seed: number, options: Parti
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const rng = createRng(seed);
   const n = configs.length;
-  const players: Player[] = configs.map((c, i) => ({ ...c, color: PLAYER_COLORS[i], cards: [], alive: true, outInTurn: null }));
+  // Figuren: gewählte behalten, alle anderen bekommen der Reihe nach eine freie
+  const taken = new Set<number>();
+  const chosen = configs.map((c) => {
+    const f = c.figure;
+    if (f === undefined || f < 0 || f >= Math.max(MAP.figures.length, n) || taken.has(f)) return undefined;
+    taken.add(f);
+    return f;
+  });
+  const free = Array.from({ length: Math.max(MAP.figures.length, n) }, (_, i) => i).filter((i) => !taken.has(i));
+  const players: Player[] = configs.map((c, i) => ({
+    ...c, figure: chosen[i] ?? free.shift()!, color: PLAYER_COLORS[i], cards: [], alive: true, outInTurn: null,
+  }));
 
   // Gebiete reihum zufällig verteilen, je eine Armee
   const order = shuffle(MAP.territories.map((t) => t.id), rng);
@@ -250,10 +266,8 @@ export function createGame(configs: PlayerConfig[], seed: number, options: Parti
   order.forEach((t, i) => (owner[t] = (start + i) % n));
   const armies = new Array<number>(TERRITORY_COUNT).fill(1);
 
-  // Kartenstapel: jedes Gebiet eine Karte, Symbole gleichmäßig verteilt, dazu 2 Joker
-  const symbols: CardSymbol[] = ['infantry', 'cavalry', 'artillery'];
-  const cardOrder = shuffle(MAP.territories.map((t) => t.id), rng);
-  const cards: Card[] = cardOrder.map((t, i) => ({ id: t, territory: t, symbol: symbols[i % 3] }));
+  // Kartenstapel: jedes Gebiet eine Karte mit dem Symbol aus der Welt-Tabelle, dazu 2 Joker
+  const cards: Card[] = MAP.territories.map((t) => ({ id: t.id, territory: t.id, symbol: t.symbol }));
   cards.push({ id: 1000, territory: null, symbol: 'joker' }, { id: 1001, territory: null, symbol: 'joker' });
 
   const remaining = players.map((_, p) => STARTING_ARMIES[n] - owner.filter((o) => o === p).length);

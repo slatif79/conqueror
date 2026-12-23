@@ -21,7 +21,11 @@ const threat = (g: GameState, t: number) => enemyNeighbors(g, t).reduce((s, n) =
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
 
 /** Kontinent, auf den sich der Spieler konzentriert (noch nicht komplett, aber vielversprechend) */
-function targetContinent(g: GameState, p: number): number | null {
+/** Wie viele Gebiete eines Kontinents grenzen an andere Kontinente? (für Schwer) */
+const BORDER_COUNT = MAP.continents.map((k) =>
+  k.territories.filter((t) => MAP.territories[t].neighbors.some((n) => MAP.territories[n].continent !== k.id)).length);
+
+function targetContinent(g: GameState, p: number, level: AiLevel = 'medium'): number | null {
   let best: number | null = null;
   let bestScore = 0;
   for (const k of MAP.continents) {
@@ -29,7 +33,11 @@ function targetContinent(g: GameState, p: number): number | null {
     if (own === k.territories.length) continue;
     const enemy = k.territories.filter((t) => g.owner[t] !== p).reduce((s, t) => s + g.armies[t], 0);
     const mine = k.territories.filter((t) => g.owner[t] === p).reduce((s, t) => s + g.armies[t], 0);
-    const score = ((own + 0.5) / k.territories.length) ** 2 * (k.bonus + 2) * (mine + 2) / (enemy + mine + 4);
+    const missing = k.territories.length - own;
+    // Schwer: Ertrag im Verhältnis zu Aufwand (fehlende Gebiete, Gegner darin) und zu haltenden Grenzen
+    const score = level === 'hard'
+      ? (k.bonus * (mine + 3)) / ((missing + enemy * 0.35 + BORDER_COUNT[k.id] * 0.8 + 1) * (enemy + mine + 6))
+      : ((own + 0.5) / k.territories.length) ** 2 * (k.bonus + 2) * (mine + 2) / (enemy + mine + 4);
     if (score > bestScore) {
       bestScore = score;
       best = k.id;
@@ -80,7 +88,7 @@ function bestStagingArea(g: GameState, p: number, count: number, level: AiLevel)
   const frontier = own.filter((t) => isFrontier(g, t));
   if (frontier.length === 0) return own[0];
   if (level === 'easy') return pick(frontier);
-  const focus = targetContinent(g, p);
+  const focus = targetContinent(g, p, level);
   let best = frontier[0];
   let bestScore = -Infinity;
   for (const t of frontier) {
@@ -131,7 +139,7 @@ interface AttackPlan {
 }
 
 function chooseAttack(g: GameState, p: number, level: AiLevel, memo: AiMemo): AttackPlan | null {
-  const focus = level === 'easy' ? null : targetContinent(g, p);
+  const focus = level === 'easy' ? null : targetContinent(g, p, level);
   const maxAttacks = level === 'easy' ? 3 : 40;
   if (memo.attacks >= maxAttacks) return null;
   let best: AttackPlan | null = null;
