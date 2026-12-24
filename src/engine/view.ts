@@ -13,6 +13,6 @@ export function viewFor(s: GameState, seat: number): GameState {
     ...s,
     rng: 0,
     deck: s.deck.map(() => HIDDEN_CARD),
-    players: s.players.map((p, i) => (i === seat ? p : { ...p, cards: p.cards.map(() => HIDDEN_CARD) })),
+    players: s.players.map((p, i) => (i === seat ? p : { ...p, mission: undefined, cards: p.cards.map(() => HIDDEN_CARD) })),
   };
 }

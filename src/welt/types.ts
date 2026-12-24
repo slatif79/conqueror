@@ -25,6 +25,10 @@ export interface WeltBereich {
 }
 
 export interface WeltElement {
+  /** ID aus der Ebene territories der Relief-SVG */
+  flaeche?: string;
+  /** Nur im Browser benötigt, beim Build aus der SVG gelesen */
+  kontur?: { d: string; transform: string; label: string };
   id: string;
   bereich: string;
   name: string;

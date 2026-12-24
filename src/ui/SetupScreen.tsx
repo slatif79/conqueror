@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { COLOR_NAMES, PLAYER_COLORS, type AiLevel, type Options, type PlayerConfig, type PlayerKind } from '../engine/game';
+import { missionsAvailable } from '../engine/missions';
 import { MAP } from '../engine/map';
 import { findOpenGames, type OpenGame } from '../online/useRoom';
 import { RulesDialog } from './Dialogs';
@@ -67,6 +68,12 @@ export function Choice<T extends string>({ value, options, onChange }: { value: 
   );
 }
 
+export function goalChoices(count: number): [Options['goal'], string][] {
+  const choices: [Options['goal'], string][] = [['domination', 'Weltherrschaft'], ['quick', 'Schnell (70 %)']];
+  if (count >= 3 && missionsAvailable) choices.push(['mission', 'Geheime Mission']);
+  return choices;
+}
+
 export function SetupScreen({ onStart, savedGame, onContinue, onEditor, onOnline, onOpenGame }: {
   onStart: (players: PlayerConfig[], opts: Options) => void;
   onOnline: () => void;
@@ -130,7 +137,10 @@ export function SetupScreen({ onStart, savedGame, onContinue, onEditor, onOnline
         <h2>Anzahl Spieler</h2>
         <div className="segmented">
           {[2, 3, 4, 5, 6].map((n) => (
-            <button key={n} className={n === count ? 'active' : ''} onClick={() => setCount(n)}>{n}</button>
+            <button key={n} className={n === count ? 'active' : ''} onClick={() => {
+              if (n === 2 && options.goal === 'mission') opt('goal')('domination');
+              setCount(n);
+            }}>{n}</button>
           ))}
         </div>
 
@@ -184,17 +194,24 @@ export function SetupScreen({ onStart, savedGame, onContinue, onEditor, onOnline
         ))}
 
         <h2>Startaufstellung</h2>
-        <Choice value={options.setup} options={[['manual', 'Selbst setzen'], ['random', 'Zufällig']]} onChange={opt('setup')} />
+        <Choice value={options.setup} options={[['draft', 'Länder wählen'], ['manual', 'Armeen setzen'], ['random', 'Alles zufällig']]} onChange={opt('setup')} />
         <h2>Kartenwerte</h2>
         <Choice value={options.cardValues} options={[['rising', 'Steigend'], ['fixed', 'Fest']]} onChange={opt('cardValues')} />
         <h2>Spielziel</h2>
-        <Choice value={options.goal} options={[['domination', 'Weltherrschaft'], ['quick', 'Schnell (70 %)']]} onChange={opt('goal')} />
+        <Choice value={options.goal} options={goalChoices(count)} onChange={opt('goal')} />
 
         {humans === 0 && <p className="error small">Mindestens ein Mensch muss mitspielen.</p>}
         {humans > 1 && <p className="muted small">Mehrere Menschen spielen abwechselnd an diesem Gerät.</p>}
 
         <button className="primary wide" disabled={humans === 0} onClick={start}>Spiel starten</button>
         <button className="wide link-btn" onClick={() => setShowRules(true)}>📖 Spielregeln</button>
+        {MAP.territories[0]?.kontur && (
+          <p className="muted small">
+            <a href="https://commons.wikimedia.org/wiki/File:Risk_board.svg" target="_blank" rel="noreferrer">Kartengeometrie von Gr0gmint</a>
+            {' · '}Relief und deutsche Beschriftung von ChatGPT für Soleiman Latif{' · '}
+            <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>
+          </p>
+        )}
         {onEditor && <button className="wide link-btn" onClick={onEditor}>🛠 Welt-Editor (nur lokal)</button>}
       </div>
       {showRules && <RulesDialog onClose={() => setShowRules(false)} />}

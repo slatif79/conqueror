@@ -217,3 +217,31 @@ describe('Computergegner', () => {
     expect(wins.hard).toBeGreaterThan(wins.medium);
   });
 });
+
+describe('Abwechselnde Länderwahl', () => {
+  test.each([2, 3, 4, 5, 6])('mit %i Spielern, danach Dreiergruppen und Rest', n => {
+    let g = createGame(Array.from({ length: n }, () => ai('easy')), 42, { setup: 'draft' });
+    const memo = newMemo();
+    expect(g.owner.every(o => o === -1)).toBe(true);
+    for (let i = 0; i < TERRITORY_COUNT; i++) {
+      expect(g.current).toBe((g.starter + i) % n);
+      const action = aiAction(g, memo);
+      expect(action.type).toBe('claim');
+      g = applyAction(g, action);
+      expect(() => applyAction(g, action)).toThrow();
+    }
+    expect(g.armies.every(a => a === 1)).toBe(true);
+    expect(g.phase.kind).toBe('setup');
+    while (g.phase.kind === 'setup') {
+      const p = g.current;
+      const batch = Math.min(3, g.phase.remaining[p]);
+      expect(g.phase.batchLeft).toBe(batch);
+      const territory = g.owner.indexOf(p);
+      const before = g.armies[territory];
+      g = applyAction(g, { type: 'place', territory, count: 99 });
+      expect(g.armies[territory]).toBe(before + batch);
+    }
+    expect(g.phase.kind).toBe('reinforce');
+    expect(g.current).toBe(g.starter);
+  });
+});

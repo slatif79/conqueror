@@ -1,26 +1,62 @@
 {
   "gruppen": [
     {
-      "id": "Amerika",
-      "bild": "bilder/C-Amerika.png",
-      "x": -336,
-      "y": -83.5,
-      "breite": 750,
+      "id": "Relief",
+      "bild": "bilder/Weltkarte_Relief_4K.png",
+      "x": 0,
+      "y": 0,
+      "breite": 2250,
       "bereiche": [
         {
           "id": "1",
           "name": "Nordamerika",
           "bonus": 5,
           "elemente": [
-            { "id": "1-ALA", "name": "Alaska", "symbol": "Fußvolk", "x": 18.1, "y": 14.2 },
-            { "id": "1-NOR", "name": "Nordwest-Territorium", "symbol": "Fußvolk", "x": 43.8, "y": 16 },
-            { "id": "1-GRO", "name": "Grönland", "symbol": "Fußvolk", "x": 85.7, "y": 10.6 },
-            { "id": "1-ALB", "name": "Alberta", "symbol": "Fußvolk", "x": 30.2, "y": 24.9 },
-            { "id": "1-ONT", "name": "Ontario", "symbol": "Kanone", "x": 47.2, "y": 26.6 },
-            { "id": "1-QUE", "name": "Quebec", "symbol": "Reiter", "x": 65.9, "y": 27.1 },
-            { "id": "1-WES", "name": "Weststaaten", "symbol": "Reiter", "x": 27.9, "y": 36 },
-            { "id": "1-OST", "name": "Oststaaten", "symbol": "Reiter", "x": 51.1, "y": 37.3 },
-            { "id": "1-MIT", "name": "Mittelamerika", "symbol": "Reiter", "x": 35.9, "y": 48.5 }
+            { "id": "1-ALA", "name": "Alaska", "symbol": "Fußvolk", "x": 5.867, "y": 18.164, "flaeche": "alaska", "figurX": 8.178, "figurY": 18.164 },
+            {
+              "id": "1-NOR",
+              "name": "Nordwest-Territorium",
+              "symbol": "Fußvolk",
+              "x": 20,
+              "y": 15.276,
+              "flaeche": "northwest_territory",
+              "figurX": 22.311,
+              "figurY": 15.276
+            },
+            { "id": "1-GRO", "name": "Grönland", "symbol": "Fußvolk", "x": 33.644, "y": 13.158, "flaeche": "greenland", "figurX": 35.956, "figurY": 13.158 },
+            { "id": "1-ALB", "name": "Alberta", "symbol": "Fußvolk", "x": 14.667, "y": 20.603, "flaeche": "alberta", "figurX": 16.978, "figurY": 20.603 },
+            { "id": "1-ONT", "name": "Ontario", "symbol": "Kanone", "x": 21.2, "y": 23.042, "flaeche": "ontario", "figurX": 20.622, "figurY": 19.833 },
+            { "id": "1-QUE", "name": "Quebec", "symbol": "Reiter", "x": 28.267, "y": 22.144, "flaeche": "quebec", "figurX": 30.578, "figurY": 22.144 },
+            {
+              "id": "1-WES",
+              "name": "Weststaaten",
+              "symbol": "Reiter",
+              "x": 15.2,
+              "y": 35.751,
+              "flaeche": "western_united_states",
+              "figurX": 17.511,
+              "figurY": 35.751
+            },
+            {
+              "id": "1-OST",
+              "name": "Oststaaten",
+              "symbol": "Reiter",
+              "x": 22.267,
+              "y": 34.788,
+              "flaeche": "eastern_united_states",
+              "figurX": 24.578,
+              "figurY": 34.788
+            },
+            {
+              "id": "1-MIT",
+              "name": "Mittelamerika",
+              "symbol": "Reiter",
+              "x": 14.933,
+              "y": 42.105,
+              "flaeche": "central_america",
+              "figurX": 17.244,
+              "figurY": 42.105
+            }
           ]
         },
         {
@@ -28,75 +64,102 @@
           "name": "Südamerika",
           "bonus": 2,
           "elemente": [
-            { "id": "2-VEN", "name": "Venezuela", "symbol": "Kanone", "x": 61.5, "y": 55.2 },
-            { "id": "2-PER", "name": "Peru", "symbol": "Reiter", "x": 52.4, "y": 64.6 },
-            { "id": "2-BRA", "name": "Brasilien", "symbol": "Kanone", "x": 75.7, "y": 67.1 },
-            { "id": "2-ARG", "name": "Argentinien", "symbol": "Kanone", "x": 61.2, "y": 80.5 }
+            { "id": "2-VEN", "name": "Venezuela", "symbol": "Kanone", "x": 21.067, "y": 56.547, "flaeche": "venezuela", "figurX": 23.378, "figurY": 56.547 },
+            { "id": "2-PER", "name": "Peru", "symbol": "Reiter", "x": 21.689, "y": 63.543, "flaeche": "peru", "figurX": 22.844, "figurY": 66.431 },
+            { "id": "2-BRA", "name": "Brasilien", "symbol": "Kanone", "x": 29.467, "y": 61.168, "flaeche": "brazil", "figurX": 31.778, "figurY": 61.168 },
+            { "id": "2-ARG", "name": "Argentinien", "symbol": "Kanone", "x": 24.756, "y": 79.397, "flaeche": "argentina", "figurX": 27.067, "figurY": 79.397 }
           ]
-        }
-      ]
-    },
-    {
-      "id": "Afrika",
-      "bild": "bilder/C-Afrika.png",
-      "x": 522.6,
-      "y": 444.7,
-      "breite": 374,
-      "bereiche": [
+        },
         {
           "id": "3",
           "name": "Afrika",
           "bonus": 3,
           "elemente": [
-            { "id": "3-NOR", "name": "Nordafrika", "symbol": "Kanone", "x": 32.4, "y": 18.9 },
-            { "id": "3-AEG", "name": "Ägypten", "symbol": "Reiter", "x": 66.1, "y": 19.7, "figurX": 73.7, "figurY": 20.2 },
-            { "id": "3-OST", "name": "Ostafrika", "symbol": "Kanone", "x": 76.9, "y": 39.1 },
-            { "id": "3-KON", "name": "Kongo", "symbol": "Kanone", "x": 49.8, "y": 51.2 },
-            { "id": "3-SUE", "name": "Südafrika", "symbol": "Kanone", "x": 49.2, "y": 68.7 },
-            { "id": "3-MAD", "name": "Madagaskar", "symbol": "Kanone", "x": 85.8, "y": 66.4 }
+            { "id": "3-NOR", "name": "Nordafrika", "symbol": "Kanone", "x": 45.911, "y": 58.151, "flaeche": "north_africa", "figurX": 48.222, "figurY": 58.151 },
+            { "id": "3-AEG", "name": "Ägypten", "symbol": "Reiter", "x": 50.578, "y": 52.953, "figurX": 52.889, "figurY": 52.953, "flaeche": "egypt" },
+            { "id": "3-OST", "name": "Ostafrika", "symbol": "Kanone", "x": 57.289, "y": 63.8, "flaeche": "east_africa", "figurX": 59.6, "figurY": 63.8 },
+            { "id": "3-KON", "name": "Kongo", "symbol": "Kanone", "x": 53.067, "y": 68.935, "flaeche": "congo", "figurX": 55.378, "figurY": 68.935 },
+            { "id": "3-SUE", "name": "Südafrika", "symbol": "Kanone", "x": 53.644, "y": 81.065, "flaeche": "south_africa", "figurX": 55.956, "figurY": 81.065 },
+            { "id": "3-MAD", "name": "Madagaskar", "symbol": "Kanone", "x": 63.244, "y": 83.248, "flaeche": "madagascar", "figurX": 64.889, "figurY": 80.873 }
           ]
-        }
-      ]
-    },
-    {
-      "id": "Australien",
-      "bild": "bilder/C-Australien.png",
-      "x": 1248,
-      "y": 582.8,
-      "breite": 450,
-      "bereiche": [
+        },
         {
           "id": "4",
           "name": "Australien",
           "bonus": 2,
           "elemente": [
-            { "id": "4-IND", "name": "Indonesien", "symbol": "Fußvolk", "x": 32.4, "y": 11.8 },
-            { "id": "4-NEU", "name": "Neuguinea", "symbol": "Kanone", "x": 72, "y": 15.9 },
-            { "id": "4-WES", "name": "Westaustralien", "symbol": "Fußvolk", "x": 37.8, "y": 52.1 },
-            { "id": "4-OST", "name": "Ostaustralien", "symbol": "Fußvolk", "x": 64.5, "y": 52 }
+            { "id": "4-IND", "name": "Indonesien", "symbol": "Fußvolk", "x": 82.933, "y": 68.228, "flaeche": "indonesia", "figurX": 82.356, "figurY": 71.438 },
+            { "id": "4-NEU", "name": "Neuguinea", "symbol": "Kanone", "x": 90.133, "y": 67.587, "flaeche": "new_guinea", "figurX": 92.444, "figurY": 67.587 },
+            {
+              "id": "4-WES",
+              "name": "Westaustralien",
+              "symbol": "Fußvolk",
+              "x": 85.2,
+              "y": 80.745,
+              "flaeche": "western_australia",
+              "figurX": 87.511,
+              "figurY": 80.745
+            },
+            {
+              "id": "4-OST",
+              "name": "Ostaustralien",
+              "symbol": "Fußvolk",
+              "x": 93.822,
+              "y": 83.312,
+              "flaeche": "eastern_australia",
+              "figurX": 96.133,
+              "figurY": 83.312
+            }
           ]
-        }
-      ]
-    },
-    {
-      "id": "Eurasien",
-      "bild": "bilder/C-Eurasien.png",
-      "x": 458,
-      "y": -143.2,
-      "breite": 1367.2,
-      "bereiche": [
+        },
         {
           "id": "5",
           "name": "Europa",
           "bonus": 5,
           "elemente": [
-            { "id": "5-ISL", "name": "Island", "symbol": "Reiter", "x": 7.2, "y": 17.3 },
-            { "id": "5-SKA", "name": "Skandinavien", "symbol": "Reiter", "x": 23.5, "y": 22.6 },
-            { "id": "5-GRO", "name": "Großbritannien", "symbol": "Kanone", "x": 9.1, "y": 33.5, "figurX": 13.3, "figurY": 66.5 },
-            { "id": "5-WES", "name": "Westeuropa", "symbol": "Reiter", "x": 11.5, "y": 48.9 },
-            { "id": "5-MIT", "name": "Mitteleuropa", "symbol": "Reiter", "x": 22, "y": 44.8 },
-            { "id": "5-SUE", "name": "Südeuropa", "symbol": "Fußvolk", "x": 21.2, "y": 61.3, "figurX": 27, "figurY": 55.8 },
-            { "id": "5-UKR", "name": "Ukraine", "symbol": "Fußvolk", "x": 32.8, "y": 45.8 }
+            { "id": "5-ISL", "name": "Island", "symbol": "Reiter", "x": 42.8, "y": 22.657, "flaeche": "iceland", "figurX": 43.956, "figurY": 18.048 },
+            { "id": "5-SKA", "name": "Skandinavien", "symbol": "Reiter", "x": 51.6, "y": 17.715, "flaeche": "scandinavia", "figurX": 50.444, "figurY": 20.603 },
+            {
+              "id": "5-GRO",
+              "name": "Großbritannien",
+              "symbol": "Kanone",
+              "x": 42.578,
+              "y": 33.697,
+              "figurX": 42,
+              "figurY": 30.488,
+              "flaeche": "great_britain"
+            },
+            {
+              "id": "5-WES",
+              "name": "Westeuropa",
+              "symbol": "Reiter",
+              "x": 44.133,
+              "y": 39.795,
+              "flaeche": "western_europe",
+              "figurX": 43.556,
+              "figurY": 43.004
+            },
+            {
+              "id": "5-MIT",
+              "name": "Mitteleuropa",
+              "symbol": "Reiter",
+              "x": 47.956,
+              "y": 35.944,
+              "flaeche": "northern_europe",
+              "figurX": 50.267,
+              "figurY": 35.944
+            },
+            {
+              "id": "5-SUE",
+              "name": "Südeuropa",
+              "symbol": "Fußvolk",
+              "x": 48.978,
+              "y": 39.666,
+              "figurX": 48.4,
+              "figurY": 42.875,
+              "flaeche": "southern_europe"
+            },
+            { "id": "5-UKR", "name": "Ukraine", "symbol": "Fußvolk", "x": 58.489, "y": 26.637, "flaeche": "ukraine", "figurX": 60.8, "figurY": 26.637 }
           ]
         },
         {
@@ -104,18 +167,27 @@
           "name": "Asien",
           "bonus": 7,
           "elemente": [
-            { "id": "6-URA", "name": "Ural", "symbol": "Reiter", "x": 39.3, "y": 32.9 },
-            { "id": "6-SIB", "name": "Sibirien", "symbol": "Reiter", "x": 53.6, "y": 27.5 },
-            { "id": "6-JAK", "name": "Jakutien", "symbol": "Kanone", "x": 72, "y": 15.3, "figurX": 76.2, "figurY": 48.3 },
-            { "id": "6-KAM", "name": "Kamtschatka", "symbol": "Reiter", "x": 90.2, "y": 17.8 },
-            { "id": "6-IRK", "name": "Irkutsk", "symbol": "Reiter", "x": 71.2, "y": 31.2 },
-            { "id": "6-MON", "name": "Mongolei", "symbol": "Fußvolk", "x": 68.7, "y": 43, "figurX": 74.5, "figurY": 37.5 },
-            { "id": "6-JAP", "name": "Japan", "symbol": "Fußvolk", "x": 83.8, "y": 52.8 },
-            { "id": "6-AFG", "name": "Afghanistan", "symbol": "Fußvolk", "x": 50.2, "y": 53.6 },
-            { "id": "6-CHI", "name": "China", "symbol": "Fußvolk", "x": 66.6, "y": 57.1 },
-            { "id": "6-MIT", "name": "Mittlerer Osten", "symbol": "Fußvolk", "x": 38.7, "y": 62.8 },
-            { "id": "6-IND", "name": "Indien", "symbol": "Fußvolk", "x": 51.7, "y": 74 },
-            { "id": "6-SIA", "name": "Siam", "symbol": "Fußvolk", "x": 64.2, "y": 78.2 }
+            { "id": "6-URA", "name": "Ural", "symbol": "Reiter", "x": 67.778, "y": 25.738, "flaeche": "ural", "figurX": 70.089, "figurY": 25.738 },
+            { "id": "6-SIB", "name": "Sibirien", "symbol": "Reiter", "x": 72.711, "y": 16.945, "flaeche": "siberia", "figurX": 75.022, "figurY": 16.945 },
+            { "id": "6-JAK", "name": "Jakutien", "symbol": "Kanone", "x": 79.244, "y": 15.918, "figurX": 81.556, "figurY": 15.918, "flaeche": "yakursk" },
+            { "id": "6-KAM", "name": "Kamtschatka", "symbol": "Reiter", "x": 87.111, "y": 16.56, "flaeche": "kamchatka", "figurX": 89.422, "figurY": 16.56 },
+            { "id": "6-IRK", "name": "Irkutsk", "symbol": "Reiter", "x": 79.378, "y": 24.39, "flaeche": "irkutsk", "figurX": 81.689, "figurY": 24.39 },
+            { "id": "6-MON", "name": "Mongolei", "symbol": "Fußvolk", "x": 80.756, "y": 31.964, "figurX": 83.067, "figurY": 31.964, "flaeche": "mongolia" },
+            { "id": "6-JAP", "name": "Japan", "symbol": "Fußvolk", "x": 91.067, "y": 32.157, "flaeche": "japan", "figurX": 91.067, "figurY": 28.819 },
+            { "id": "6-AFG", "name": "Afghanistan", "symbol": "Fußvolk", "x": 65.822, "y": 36.65, "flaeche": "afghanistan", "figurX": 68.133, "figurY": 36.65 },
+            { "id": "6-CHI", "name": "China", "symbol": "Fußvolk", "x": 77.289, "y": 41.72, "flaeche": "china", "figurX": 79.6, "figurY": 41.72 },
+            {
+              "id": "6-MIT",
+              "name": "Mittlerer Osten",
+              "symbol": "Fußvolk",
+              "x": 60.444,
+              "y": 52.054,
+              "flaeche": "middle_east",
+              "figurX": 62.756,
+              "figurY": 52.054
+            },
+            { "id": "6-IND", "name": "Indien", "symbol": "Fußvolk", "x": 71.156, "y": 48.203, "flaeche": "india", "figurX": 73.467, "figurY": 48.203 },
+            { "id": "6-SIA", "name": "Siam", "symbol": "Fußvolk", "x": 80.978, "y": 56.675, "flaeche": "siam", "figurX": 82.978, "figurY": 58.344 }
           ]
         }
       ]
@@ -148,19 +220,19 @@
     ["3-AEG", "3-OST", "Land"],
     ["3-OST", "3-KON", "Land"],
     ["3-KON", "3-SUE", "Land"],
-    ["3-SUE", "3-MAD", "SEE"],
-    ["3-OST", "3-MAD", "SEE"],
-    ["4-IND", "4-NEU", "SEE"],
-    ["4-IND", "4-WES", "SEE"],
-    ["4-NEU", "4-WES", "SEE"],
-    ["4-NEU", "4-OST", "SEE"],
+    ["3-SUE", "3-MAD", "See"],
+    ["3-OST", "3-MAD", "See"],
+    ["4-IND", "4-NEU", "See"],
+    ["4-IND", "4-WES", "See"],
+    ["4-NEU", "4-WES", "See"],
+    ["4-NEU", "4-OST", "See"],
     ["4-WES", "4-OST", "Land"],
-    ["5-ISL", "5-SKA", "SEE"],
-    ["5-ISL", "5-GRO", "SEE"],
+    ["5-ISL", "5-SKA", "See"],
+    ["5-ISL", "5-GRO", "See"],
     ["5-SKA", "5-UKR", "Land"],
-    ["5-SKA", "5-MIT", "SEE"],
-    ["5-GRO", "5-MIT", "SEE"],
-    ["5-GRO", "5-WES", "Land"],
+    ["5-SKA", "5-MIT", "See"],
+    ["5-GRO", "5-MIT", "See"],
+    ["5-GRO", "5-WES", "See"],
     ["5-MIT", "5-SUE", "Land"],
     ["5-MIT", "5-WES", "Land"],
     ["5-WES", "5-SUE", "Land"],
@@ -182,22 +254,29 @@
     ["6-MIT", "6-IND", "Land"],
     ["6-IND", "6-SIA", "Land"],
     ["3-OST", "6-MIT", "See"],
-    ["3-AEG", "6-MIT", "See"],
+    ["3-AEG", "6-MIT", "Land"],
     ["3-AEG", "5-SUE", "See"],
-    ["3-NOR", "5-SUE", "See"],
-    ["3-NOR", "5-WES", "See"],
     ["4-IND", "6-SIA", "See"],
     ["5-UKR", "6-URA", "Land"],
-    ["5-SUE", "6-MIT", "See"],
+    ["5-SUE", "6-MIT", "Land"],
     ["1-GRO", "5-ISL", "See"],
     ["2-BRA", "3-NOR", "See"],
-    ["6-IRK", "6-JAP", "See"],
     ["1-NOR", "1-GRO", "See"],
     ["5-SUE", "5-UKR", "Land"],
     ["5-MIT", "5-UKR", "Land"],
-    ["6-SIB", "6-AFG", "Land"],
     ["5-UKR", "6-MIT", "Land"],
-    ["5-UKR", "6-SIB", "Land"]
+    ["1-ALA", "6-KAM", "See"],
+    ["1-GRO", "1-ONT", "See"],
+    ["3-OST", "3-SUE", "Land"],
+    ["5-GRO", "5-SKA", "See"],
+    ["5-UKR", "6-AFG", "Land"],
+    ["6-AFG", "6-URA", "Land"],
+    ["6-CHI", "6-SIB", "Land"],
+    ["6-CHI", "6-URA", "Land"],
+    ["6-JAP", "6-MON", "See"],
+    ["6-KAM", "6-MON", "Land"],
+    ["3-NOR", "5-WES", "See"],
+    ["3-NOR", "5-SUE", "See"]
   ],
   "figuren": [
     { "id": "1", "name": "Bauer", "bild": "figuren/bauer.png" },

@@ -21,7 +21,7 @@ export function LocalGame({ initial, onQuit }: { initial: GameState; onQuit: (fo
 
   const send = (action: Action): string | null => {
     try {
-      setGame(applyAction(game, action));
+      setGame(applyAction(game, action, Date.now()));
       return null;
     } catch (e) {
       if (e instanceof GameError) return e.message;
@@ -31,11 +31,16 @@ export function LocalGame({ initial, onQuit }: { initial: GameState; onQuit: (fo
 
   const aiTurn = game.phase.kind !== 'ended' && game.players[game.current].kind === 'ai';
   useEffect(() => {
+    if (game.phase.kind === 'defend') {
+      const timer = setTimeout(() => setGame(applyAction(game, { type: 'defend' }, Date.now())),
+        Math.max(0, game.phase.deadline - Date.now()));
+      return () => clearTimeout(timer);
+    }
     if (!aiTurn) return;
     const turnKey = `${game.turn}-${game.current}-${game.phase.kind === 'setup' ? 's' : 'm'}`;
-    const plan = planAi(game, memo.current, lastTurn.current !== turnKey && game.phase.kind !== 'setup');
+    const plan = planAi(game, memo.current, lastTurn.current !== turnKey && game.phase.kind !== 'setup' && game.phase.kind !== 'draft');
     lastTurn.current = turnKey;
-    const t = setTimeout(() => setGame(applyAi(game, plan.action)), fast ? Math.round(plan.delay * 0.25) : plan.delay);
+    const t = setTimeout(() => setGame(applyAi(game, plan.action, Date.now())), fast ? Math.round(plan.delay * 0.25) : plan.delay);
     return () => clearTimeout(t);
   }, [game, aiTurn, fast]);
 

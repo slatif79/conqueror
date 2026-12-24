@@ -137,6 +137,10 @@ button.wide { width: 100%; margin-top: 14px; }
 .cont-img { transition: opacity 0.25s; }
 .cont-img.dim { opacity: 0.35; }
 .hit { fill: transparent; }
+path.hit.muted-land { fill: #06172866; }
+@media (hover: hover) {
+  path.hit.can:hover { fill: #ffffff38; }
+}
 .hit.can { cursor: pointer; }
 .figure { pointer-events: none; transition: opacity 0.25s; filter: drop-shadow(0 1px 1.5px #000a); }
 .figure.dim { opacity: 0.3; }
@@ -153,7 +157,19 @@ button.wide { width: 100%; margin-top: 14px; }
   stroke-width: 2.5px;
   animation: pop 0.35s ease-out;
 }
-@keyframes pop { 0% { font-size: 21px; } 100% { font-size: 15px; } }
+@keyframes pop { from { transform: scale(1.12); } to { transform: scale(1); } }
+.attack-pulse {
+  fill: #ffad32;
+  stroke: #fff4bc;
+  stroke-width: 1.6;
+  opacity: 0;
+  animation: attack-pulse 800ms ease-in-out 3;
+}
+@keyframes attack-pulse {
+  0%, 100% { opacity: 0; }
+  45% { opacity: 0.72; }
+}
+@keyframes attack-hold { from, to { opacity: 0.46; } }
 
 .ring-selected { fill: none; stroke: #fff; stroke-width: 4; pointer-events: none; }
 .ring-second { fill: none; stroke: var(--accent); stroke-width: 4; pointer-events: none; }
@@ -307,6 +323,7 @@ button.wide { width: 100%; margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .die3d, .die3d-wrap, .battle-won { animation-duration: 0.01s !important; animation-delay: 0s !important; }
   .turn-banner { animation-duration: 2.5s; }
+  .attack-pulse { animation: attack-hold 2.4s; }
   .march .marcher { display: none; }
   .march .clash > * { animation-delay: 0s !important; }
 }
@@ -381,6 +398,20 @@ button.wide { width: 100%; margin-top: 14px; }
   .zoom-controls { gap: 4px; right: 6px; bottom: 6px; }
   .zoom-controls button { width: 34px; min-height: 34px; font-size: 1rem; }
 }
+
+/* Im Querformat die volle Höhe nutzen und keine Länder mit Zoomtasten verdecken. */
+@media (min-width: 600px) and (max-width: 900px) and (orientation: landscape) {
+  .layout:has(.relief) { grid-template-columns: 1fr 32%; grid-template-rows: minmax(0, 1fr); }
+  .layout:has(.relief) .side { max-height: none; border-left: 1px solid var(--line); }
+  .layout:has(.relief) .continents { grid-template-columns: repeat(2, 1fr); }
+}
+.relief { container-type: size; background: #082535; }
+.relief .map { width: calc(100% - 60px); }
+@container (aspect-ratio < 1.44) {
+  .relief .map { width: 100%; height: calc(100% - 54px); }
+  .relief .zoom-controls { flex-direction: row; }
+}
+.muted a { color: inherit; }
 
 /* ---------- Dialoge ---------- */
 .overlay {
@@ -530,3 +561,14 @@ button.wide { width: 100%; margin-top: 14px; }
 .online-btn { margin-bottom: 6px; }
 .level-tag.offline { color: #e9a646; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.mission-card {
+  margin: 18px 0;
+  padding: 22px 14px;
+  background: var(--panel2);
+  border: 2px solid;
+  border-radius: 12px;
+}
+.mission-card p { color: var(--accent); font-weight: 700; }
+.mission-card small { color: var(--muted); }
+.setup-card .segmented button { min-width: 0; overflow-wrap: anywhere; }

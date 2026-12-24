@@ -5,6 +5,7 @@ import {
   actor, applyAction, COLOR_NAMES, createGame, DEFAULT_OPTIONS, GameError, type Action, type AiLevel, type GameState, type Options,
 } from '../engine/game';
 import { MAP, MAP_ID } from '../engine/map';
+import { missionsAvailable } from '../engine/missions';
 import { applyAi, planAi } from '../engine/pacing';
 import { randomSeed } from '../engine/rng';
 import {
@@ -127,7 +128,9 @@ export function configure(
   const o = (opts.options ?? {}) as Partial<Record<keyof Options, unknown>>;
   if (o.cardValues === 'rising' || o.cardValues === 'fixed') d.options.cardValues = o.cardValues;
   if (o.goal === 'domination' || o.goal === 'quick') d.options.goal = o.goal;
-  if (o.setup === 'manual' || o.setup === 'random') d.options.setup = o.setup;
+  if (o.goal === 'mission' && count >= 3 && missionsAvailable) d.options.goal = 'mission';
+  if (count < 3 && d.options.goal === 'mission') d.options.goal = 'domination';
+  if (o.setup === 'manual' || o.setup === 'random' || o.setup === 'draft') d.options.setup = o.setup;
   seats.slice(0, MAX_SEATS).forEach((cfg, i) => {
     const s = d.seats[i];
     if (s.kind === 'human') return;
@@ -172,7 +175,7 @@ export function act(d: RoomData, seat: number, action: Action, now: number) {
   if (actor(g) !== seat || aiControls(d, seat)) throw new RoomError('Du bist gerade nicht dran.');
   if (!action || typeof action !== 'object' || typeof action.type !== 'string') throw new RoomError('Unbekannte Aktion.');
   try {
-    d.game = applyAction(g, action);
+    d.game = applyAction(g, action, now);
   } catch (e) {
     if (e instanceof GameError) throw new RoomError(e.message);
     throw e;
@@ -187,6 +190,11 @@ export function act(d: RoomData, seat: number, action: Action, now: number) {
  */
 export function schedule(d: RoomData, now: number) {
   const g = d.game;
+  if (g?.phase.kind === 'defend' && !d.pause) {
+    d.aiPlan = { seq: g.seq, action: { type: 'defend' }, delay: 0 };
+    d.aiDueAt = aiControls(d, actor(g)) ? now : g.phase.deadline;
+    return;
+  }
   if (!g || d.pause || g.phase.kind === 'ended' || !aiControls(d, actor(g))) {
     d.aiDueAt = null;
     return;
@@ -196,7 +204,7 @@ export function schedule(d: RoomData, now: number) {
     return;
   }
   const turnKey = `${g.turn}-${g.current}-${g.phase.kind === 'setup' ? 's' : 'm'}`;
-  const plan = planAi(g, d.memo, d.aiTurnKey !== turnKey && g.phase.kind !== 'setup');
+  const plan = planAi(g, d.memo, d.aiTurnKey !== turnKey && g.phase.kind !== 'setup' && g.phase.kind !== 'draft');
   d.aiTurnKey = turnKey;
   d.aiPlan = { seq: g.seq, action: plan.action, delay: plan.delay };
   d.aiDueAt = now + plan.delay;
@@ -241,6 +249,7 @@ function autoPause(d: RoomData, now: number): boolean {
 }
 
 function endPause(d: RoomData, now: number) {
+  if (d.pause && d.game?.phase.kind === 'defend') d.game.phase.deadline += now - d.pause.since;
   d.pause = null;
   // Für noch Fehlende beginnt die Wartezeit bis zur Übernahme neu
   for (const s of missingSeats(d)) d.away[s] = now;
@@ -309,7 +318,7 @@ export function tick(d: RoomData, now: number): boolean {
   }
   const g = d.game;
   if (g && d.aiDueAt !== null && d.aiDueAt <= now && d.aiPlan?.seq === g.seq) {
-    d.game = applyAi(g, d.aiPlan.action);
+    d.game = applyAi(g, d.aiPlan.action, now);
     d.lastActivity = now;
     schedule(d, now);
     changed = true;

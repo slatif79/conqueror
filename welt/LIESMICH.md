@@ -103,3 +103,11 @@ Der Online-Server hat die Welt fest eingebaut. Nach Änderungen an Gebieten, Nam
 ## Editor
 
 Im Dev-Server gibt es auf dem Startbildschirm den **Welt-Editor**: Bilder (Gruppen) verschieben und skalieren, Kreise und Figuren verschieben, Werte direkt eintippen und Verbindungen anlegen oder löschen. „Speichern“ schreibt `x`, `y`, `breite`, `figurX`, `figurY` und die Liste `verbindungen` in diese Datei. Unveränderte Verbindungen bleiben dabei an ihrem Platz, neue kommen ans Ende. Solange ein Element keine Verbindung hat oder die Welt in Teile zerfällt, lässt sich nicht speichern. Hast du die Datei gleichzeitig im Texteditor offen, lade sie danach neu, bevor du dort weiterarbeitest.
+
+## Reliefkarte
+
+Die beschriftete Datei `bilder/Weltkarte_Relief_4K.png` enthält bereits die deutschen Namen und Seewege. Für die Spiellogik gilt ausschließlich die Liste `verbindungen`. Grafische Linien können davon abweichen.
+
+Jedes Element verweist mit `flaeche` auf die gleichnamige Pfad-ID in der SVG-Ebene `territories` von `bilder/Weltkarte_Relief.svg`. Der Browser verwendet die Originalpfade mit der Ebenenverschiebung und skaliert sie passend zum PNG. Die Prozentpositionen für Armeekreise und Figuren beziehen sich auf das ganze Bild. Sie ändern die Klickflächen nicht. Die internen Namen Jakutien, Mittlerer Osten und Kongo bleiben für Spielstände erhalten.
+
+Quelle laut SVG: [Gr0gmint, Risk board.svg](https://commons.wikimedia.org/wiki/File:Risk_board.svg), Relief und deutsche Beschriftung von ChatGPT für Soleiman Latif, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

@@ -5,7 +5,7 @@ import { CODE_LENGTH, isRoomCode, MAX_SEATS, type RoomInfo } from '../online/pro
 import { createRoomOnServer, hasToken, saveName, savedName, useRoom, type ConnStatus } from '../online/useRoom';
 import { GameScreen } from './GameScreen';
 import { PauseOverlay } from './PauseOverlay';
-import { Choice, FigureImg, LEVEL_LABEL, LEVELS } from './SetupScreen';
+import { Choice, goalChoices, FigureImg, LEVEL_LABEL, LEVELS } from './SetupScreen';
 
 /** Raumcode aus der Adresse lesen (…#raum=ABCDE) */
 export function codeFromHash(): string | null {
@@ -214,9 +214,9 @@ function Notice({ title, children, onLeave }: { title: string; children: ReactNo
 }
 
 const OPTION_TEXT = {
-  setup: { manual: 'Startaufstellung selbst setzen', random: 'Startaufstellung zufällig' },
+  setup: { draft: 'Länder abwechselnd wählen', manual: 'Startaufstellung selbst setzen', random: 'Startaufstellung zufällig' },
   cardValues: { rising: 'Kartenwerte steigend', fixed: 'Kartenwerte fest' },
-  goal: { domination: 'Ziel Weltherrschaft', quick: 'schnelles Spiel (70 %)' },
+  goal: { mission: 'Geheime Mission', domination: 'Ziel Weltherrschaft', quick: 'schnelles Spiel (70 %)' },
 };
 
 function Lobby({ room, seat, conn, onLeave }: { room: RoomInfo; seat: number; conn: ReturnType<typeof useRoom>; onLeave: () => void }) {
@@ -351,11 +351,11 @@ function Lobby({ room, seat, conn, onLeave }: { room: RoomInfo; seat: number; co
         {isHost ? (
           <>
             <h2>Startaufstellung</h2>
-            <Choice value={room.options.setup} options={[['manual', 'Selbst setzen'], ['random', 'Zufällig']]} onChange={opt('setup')} />
+            <Choice value={room.options.setup} options={[['draft', 'Länder wählen'], ['manual', 'Armeen setzen'], ['random', 'Alles zufällig']]} onChange={opt('setup')} />
             <h2>Kartenwerte</h2>
             <Choice value={room.options.cardValues} options={[['rising', 'Steigend'], ['fixed', 'Fest']]} onChange={opt('cardValues')} />
             <h2>Spielziel</h2>
-            <Choice value={room.options.goal} options={[['domination', 'Weltherrschaft'], ['quick', 'Schnell (70 %)']]} onChange={opt('goal')} />
+            <Choice value={room.options.goal} options={goalChoices(room.count)} onChange={opt('goal')} />
             <h2>Pausen</h2>
             <div className="segmented">
               <button className={room.pausesAllowed ? 'active' : ''} onClick={() => config(room.count, undefined, undefined, { pausesAllowed: true })}>Erlaubt</button>

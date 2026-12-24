@@ -6,9 +6,10 @@ import weltModul from 'virtual:welt';
 import type { Symbol, Welt } from '../welt/types';
 
 /** Radius des Armee-Kreises, Klickradius (doppelt so groß) und Größe der Figuren in Weltkoordinaten */
-export const RADIUS = 14;
+const relief = weltModul.ok && !!weltModul.welt.elemente[0]?.flaeche;
+export const RADIUS = relief ? 24 : 14;
 export const HIT_RADIUS = 2 * RADIUS;
-export const FIGURE_SIZE = 34;
+export const FIGURE_SIZE = relief ? 50 : 34;
 /** Lage der Figur, wenn in der Tabelle keine angegeben ist: rechts oben neben dem Kreis */
 export const FIGURE_OFFSET = { x: RADIUS + 12, y: -(RADIUS + 4) };
 
@@ -52,6 +53,7 @@ export interface Territory {
   center: Point;
   /** Mitte der Spielfigur (Weltkoordinaten) */
   figure: Point;
+  kontur?: Welt['elemente'][number]['kontur'];
   neighbors: number[];
 }
 
@@ -112,10 +114,10 @@ export function buildMap(welt: Welt): WorldMap {
     const figure = e.figurX !== null && e.figurY !== null
       ? fromPercent(b, e.figurX, e.figurY)
       : { x: center.x + FIGURE_OFFSET.x, y: center.y + FIGURE_OFFSET.y };
-    return { id, key: e.id, name: e.name, continent, symbol: e.symbol, center, figure, neighbors: [...neighbors[id]].sort((x, y) => x - y) };
+    return { id, key: e.id, name: e.name, continent, symbol: e.symbol, center, figure, kontur: e.kontur, neighbors: [...neighbors[id]].sort((x, y) => x - y) };
   });
   const figures = welt.figuren.map((f, id) => ({ id, key: f.id, name: f.name, href: f.bild }));
-  return { images, continents, territories, links, figures, bounds: boundsOf(welt) };
+  return { images, continents, territories, links, figures, bounds: boundsOf(welt, welt.elemente[0]?.flaeche ? 0 : 40) };
 }
 
 /** Rechteck um alle Bilder mit etwas Rand */

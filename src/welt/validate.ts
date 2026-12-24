@@ -19,7 +19,7 @@ const FIELDS = {
   root: ['gruppen', 'verbindungen', 'figuren'],
   gruppe: ['id', 'bild', 'x', 'y', 'breite', 'bereiche'],
   bereich: ['id', 'name', 'bonus', 'elemente'],
-  element: ['id', 'name', 'symbol', 'x', 'y', 'figurX', 'figurY'],
+  element: ['id', 'name', 'symbol', 'x', 'y', 'figurX', 'figurY', 'flaeche'],
   figur: ['id', 'name', 'bild'],
 };
 const norm = (s: string) => s.trim().toLowerCase();
@@ -189,7 +189,8 @@ export function validateWelt(text: string, image: ImageInfo): { welt: Welt | nul
           ok = false;
         }
         if (ok && id !== null && eid !== null && en !== null && symbol && ex !== null && ey !== null) {
-          elemente.push({ id: eid, bereich: id, name: en, symbol, x: ex, y: ey, figurX: fx, figurY: fy });
+          const flaeche = e.flaeche === undefined ? null : str(e, 'flaeche', ew);
+          elemente.push({ ...(flaeche ? { flaeche } : {}), id: eid, bereich: id, name: en, symbol, x: ex, y: ey, figurX: fx, figurY: fy });
         }
       }
       if (id === null || name === null || bonus === null || gid === null) continue;

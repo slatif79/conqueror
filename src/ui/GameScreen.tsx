@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  armyCount, attackTargets, canAttackFrom, fortifyTargets, mustTrade, ownedContinents, QUICK_GOAL,
+  actor, armyCount, attackTargets, canAttackFrom, fortifyTargets, mustTrade, ownedContinents, QUICK_GOAL,
   reinforcementsFor, territoriesOf, territoryCount, type Action, type GameState,
 } from '../engine/game';
 import { MAP, TERRITORY_COUNT } from '../engine/map';
 import { winProbability } from '../engine/odds';
 import { BattleDice } from './BattleDice';
-import { CardsDialog, GameOver, LogDialog, RulesDialog } from './Dialogs';
+import { CardsDialog, GameOver, MissionCard, LogDialog, RulesDialog } from './Dialogs';
 import { MapView, type Highlight } from './MapView';
 import { FigureImg, LEVEL_LABEL } from './SetupScreen';
 import { isSoundOn, setSoundEnabled } from './sound';
@@ -48,7 +48,7 @@ function ContinentLegend({ game, onHover }: { game: GameState; onHover: (k: numb
     <div className="continents">
       {MAP.continents.map((k) => {
         const owners = k.territories.map((t) => game.owner[t]);
-        const holder = owners.every((o) => o === owners[0]) ? owners[0] : null;
+        const holder = owners[0] >= 0 && owners.every((o) => o === owners[0]) ? owners[0] : null;
         return (
           <button
             key={k.id}
@@ -62,12 +62,41 @@ function ContinentLegend({ game, onHover }: { game: GameState; onHover: (k: numb
             <span className="cname">{k.name}</span>
             <span className="cbonus">+{k.bonus}</span>
             <span className="cbar">
-              {owners.map((o, i) => <span key={i} style={{ background: game.players[o].color }} />)}
+              {owners.map((o, i) => <span key={i} style={{ background: game.players[o]?.color ?? 'var(--line)' }} />)}
             </span>
             {holder !== null && <span className="dot" style={{ background: game.players[holder].color }} />}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function DefenseDialog({ game, act }: { game: GameState; act: (action: Action) => boolean }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 150);
+    return () => clearInterval(timer);
+  }, []);
+  const phase = game.phase;
+  if (phase.kind !== 'defend') return null;
+  const seconds = Math.max(0, Math.ceil((phase.deadline - now) / 1000));
+  const defender = game.players[actor(game)];
+  return (
+    <div className="overlay">
+      <section role="dialog" aria-modal="true" aria-labelledby="defense-title" className="overlay-card">
+        <h2 id="defense-title"><span style={{color: defender.color}}>{defender.name}</span> verteidigt {MAP.territories[phase.to].name}</h2>
+        <p>{game.players[game.current].name} greift aus {MAP.territories[phase.from].name} an.</p>
+        {phase.blitz && <p className="muted small">Die Wahl gilt für diesen gesamten Blitzangriff.</p>}
+        <div className="segmented">
+          {[1, 2].map(n => (
+            <button key={n} aria-pressed={phase.dice === n} className={phase.dice === n ? 'active' : ''}
+              onClick={() => act({ type: 'selectDefense', dice: n })}>{n} Würfel</button>
+          ))}
+        </div>
+        <p>Automatische Bestätigung in {seconds} s</p>
+        <button className="primary wide" onClick={() => act({ type: 'defend' })}>Jetzt verteidigen</button>
+      </section>
     </div>
   );
 }
@@ -95,6 +124,9 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
   const humanTurn = phase.kind !== 'ended' && (online ? p === seat && !aiSeats.includes(seat) : me.kind === 'human');
   /** Wessen Karten gezeigt werden: online immer die eigenen, sonst die des Menschen am Zug */
   const viewer = online ? seat : p;
+  // Ein einzelner Mensch kann seine Karte auch während der KI-Züge nachsehen.
+  const humans = game.players.flatMap((pl, i) => pl.kind === 'human' ? [i] : []);
+  const missionViewer = online ? seat : humans.length === 1 ? humans[0] : humanTurn ? p : null;
   const [sel, setSel] = useState<number | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [count, setCount] = useState(1);
@@ -146,6 +178,10 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
     if (!humanTurn) return;
     const own = game.owner[t] === p;
     switch (phase.kind) {
+      case 'draft':
+        if (game.owner[t] === -1) act({ type: 'claim', territory: t });
+        else setError('Dieses Land ist schon besetzt.');
+        return;
       case 'setup':
         if (own) act({ type: 'place', territory: t });
         else setError('Setze Armeen nur in eigene Gebiete.');
@@ -200,7 +236,9 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
 
   const highlight: Highlight = useMemo(() => {
     const own = territoriesOf(game, p);
+    if (phase.kind === 'defend') return { selected: phase.from, second: phase.to };
     if (!humanTurn) return { continent: hoverCont };
+    if (phase.kind === 'draft') return { clickable: territoriesOf(game, -1), continent: hoverCont };
     switch (phase.kind) {
       case 'setup':
       case 'reinforce':
@@ -242,6 +280,18 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
         <div className="phase">
           <div className="status"><span className="dot" style={{ background: game.players[phase.winner].color }} /> <strong>{game.players[phase.winner].name}</strong> hat gewonnen!</div>
           <button className="primary wide" onClick={() => setShowEnd(true)}>Ergebnis ansehen</button>
+        </div>
+      );
+    }
+    if (phase.kind === 'defend') {
+      return <div className="phase">{game.players[actor(game)].name} verteidigt {MAP.territories[phase.to].name} …</div>;
+    }
+    if (phase.kind === 'draft') {
+      return (
+        <div className="phase">
+          <strong style={{ color: me.color }}>{me.name}</strong>
+          <div className="big-number">{humanTurn ? 'Wähle ein freies Land' : 'Wählt ein Land …'}</div>
+          <div className="muted small">Noch {territoriesOf(game, -1).length} frei. Danach setzt ihr reihum je 3 Armeen.</div>
         </div>
       );
     }
@@ -403,7 +453,7 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
     <div className="app">
       <header className="topbar">
         <h1>⚔ Conqueror</h1>
-        <span className="muted small round">Runde {game.turn}{game.options.goal === 'quick' ? ` · Ziel ${QUICK_GOAL}/${TERRITORY_COUNT} Gebiete` : ''}</span>
+        <span className="muted small round">Runde {game.turn}{game.options.goal === 'quick' ? ` · Ziel ${QUICK_GOAL}/${TERRITORY_COUNT} Gebiete` : game.options.goal === 'mission' ? ' · Geheime Mission' : ''}</span>
         <div className="top-actions">
           {status}
           {fast && <button className={`icon-btn ${fast.on ? 'active' : ''}`} onClick={fast.toggle} title="Computergegner schneller">⏩</button>}
@@ -421,7 +471,7 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
               <BattleDice key={battle.id} game={game} battle={battle} />
             </div>
           )}
-          {phase.kind !== 'setup' && phase.kind !== 'ended' && (
+          {phase.kind !== 'draft' && phase.kind !== 'setup' && phase.kind !== 'ended' && (
             <div key={turnKey} className="turn-banner">
               {online && p === seat ? <span style={{ color: me.color }}>Du bist am Zug</span> : <><span style={{ color: me.color }}>{me.name}</span> ist am Zug</>}
             </div>
@@ -431,6 +481,9 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
         <aside className="side">
           <PlayerList game={game} seat={seat} aiSeats={aiSeats} offlineSeats={offlineSeats} />
           {phasePanel()}
+          {phase.kind !== 'ended' && game.options.goal === 'mission' && missionViewer !== null && (
+            <MissionCard key={missionViewer} game={game} viewer={missionViewer} />
+          )}
           <ContinentLegend game={game} onHover={setHoverCont} />
         </aside>
       </div>
@@ -445,6 +498,9 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
       )}
       {dialog === 'rules' && <RulesDialog onClose={() => setDialog(null)} />}
       {dialog === 'log' && <LogDialog game={game} onClose={() => setDialog(null)} />}
+      {phase.kind === 'defend' && (!online || (seat === actor(game) && !aiSeats.includes(seat))) && (
+        <DefenseDialog game={game} act={act} />
+      )}
       {phase.kind === 'ended' && showEnd && <GameOver game={game} onNew={() => onQuit(true)} onClose={() => setShowEnd(false)} />}
     </div>
   );

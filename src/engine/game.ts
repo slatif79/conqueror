@@ -1,4 +1,5 @@
 // Spielregeln von Conqueror – rein funktional: applyAction(state, action) → neuer Zustand.
+import { missionDeck, missionProgress, missionsAvailable, type Mission } from './missions';
 import { MAP, TERRITORY_COUNT } from './map';
 import { nextRandom, createRng, shuffle } from './rng';
 
@@ -25,6 +26,7 @@ export interface Card {
 }
 
 export interface Player extends PlayerConfig {
+  mission?: Mission;
   figure: number;
   color: string;
   cards: Card[];
@@ -36,15 +38,17 @@ export interface Player extends PlayerConfig {
 export interface Options {
   /** steigend: 4, 6, 8, 10, 12, 15, 20 …  ·  fest: nach Symbolen 4/6/8/10 */
   cardValues: 'rising' | 'fixed';
-  /** Weltherrschaft oder schnelles Spiel (70 % der Gebiete) */
-  goal: 'domination' | 'quick';
+  goal: 'domination' | 'quick' | 'mission';
   /** Startaufstellung: selbst verteilen oder zufällig */
-  setup: 'manual' | 'random';
+  setup: 'manual' | 'random' | 'draft';
 }
 
 export const DEFAULT_OPTIONS: Options = { cardValues: 'rising', goal: 'domination', setup: 'manual' };
 
+export const DEFENSE_MS = 10_000;
 export type Phase =
+  | { kind: 'draft' }
+  | { kind: 'defend'; from: number; to: number; attackDice: number; blitz: boolean; keep: number; dice: number; deadline: number }
   | { kind: 'setup'; remaining: number[]; batchLeft: number }
   | { kind: 'reinforce'; armies: number; placed: Record<number, number>; returnToAttack: boolean }
   | { kind: 'attack' }
@@ -104,6 +108,9 @@ export interface GameState {
 }
 
 export type Action =
+  | { type: 'claim'; territory: number }
+  | { type: 'selectDefense'; dice: number }
+  | { type: 'defend' }
   | { type: 'place'; territory: number; count?: number }
   | { type: 'unplace'; territory: number }
   | { type: 'trade'; cards: number[] }
@@ -259,6 +266,12 @@ export function createGame(configs: PlayerConfig[], seed: number, options: Parti
     ...c, figure: chosen[i] ?? free.shift()!, color: PLAYER_COLORS[i], cards: [], alive: true, outInTurn: null,
   }));
 
+  if (opts.goal === 'mission') {
+    if (n < 3 || !missionsAvailable) fail('Geheime Missionen benötigen 3 bis 6 Spieler und sechs Kontinente.');
+    const missions = shuffle(missionDeck(n), rng);
+    players.forEach((pl, i) => { pl.mission = missions[i]; });
+  }
+
   // Gebiete reihum zufällig verteilen, je eine Armee
   const order = shuffle(MAP.territories.map((t) => t.id), rng);
   const start = Math.floor(rng() * n);
@@ -291,6 +304,13 @@ export function createGame(configs: PlayerConfig[], seed: number, options: Parti
     stats: players.map(() => ({ conquered: 0, lost: 0, cardsTraded: 0 })),
     seq: 0,
   };
+  if (opts.setup === 'draft') {
+    g.owner.fill(-1);
+    g.armies.fill(0);
+    g.phase = { kind: 'draft' };
+    log(g, `${players[start].name} wählt das erste Land.`, null);
+    return g;
+  }
   log(g, `Die Gebiete sind verteilt. ${players[start].name} beginnt.`, null);
 
   if (opts.setup === 'random') {
@@ -300,6 +320,7 @@ export function createGame(configs: PlayerConfig[], seed: number, options: Parti
       for (let i = 0; i < remaining[p]; i++) g.armies[own[Math.floor(rng() * own.length)]]++;
     });
     startTurn(g, start);
+    if (opts.goal === 'mission') checkWin(g);
   }
   return g;
 }
@@ -357,6 +378,18 @@ function endTurn(g: GameState) {
 }
 
 function checkWin(g: GameState): boolean {
+  if (g.options.goal === 'mission') {
+    // Auch ein anderer Spieler kann den Zielgegner ausschalten.
+    // Bei Gleichzeitigkeit hat der aktive Spieler Vorrang, danach gilt die Sitzfolge.
+    for (let i = 0; i < g.players.length; i++) {
+      const winner = (g.current + i) % g.players.length;
+      if (!g.players[winner].alive || !missionProgress(g, winner)?.complete) continue;
+      g.phase = { kind: 'ended', winner };
+      log(g, `${g.players[winner].name} erfüllt die geheime Mission und gewinnt!`, winner);
+      return true;
+    }
+    return false;
+  }
   const p = g.current;
   const n = territoryCount(g, p);
   const goal = g.options.goal === 'quick' ? QUICK_GOAL : TERRITORY_COUNT;
@@ -369,9 +402,9 @@ function checkWin(g: GameState): boolean {
 }
 
 /** Ein Wurf: Angreifer bis 3 Würfel, Verteidiger bis 2. Gleichstand gewinnt der Verteidiger. */
-function rollOnce(g: GameState, from: number, to: number, attDiceWanted: number) {
+function rollOnce(g: GameState, from: number, to: number, attDiceWanted: number, defenseDice: number) {
   const a = Math.min(3, attDiceWanted, g.armies[from] - 1);
-  const d = Math.min(2, g.armies[to]);
+  const d = Math.min(defenseDice, g.armies[to]);
   const att = Array.from({ length: a }, () => roll(g)).sort((x, y) => y - x);
   const def = Array.from({ length: d }, () => roll(g)).sort((x, y) => y - x);
   let attLoss = 0;
@@ -385,7 +418,7 @@ function rollOnce(g: GameState, from: number, to: number, attDiceWanted: number)
   return { att, def, attLoss, defLoss, used: a };
 }
 
-function resolveAttack(g: GameState, from: number, to: number, dice: number, untilDone: boolean, keep: number) {
+function resolveAttack(g: GameState, from: number, to: number, dice: number, untilDone: boolean, keep: number, defenseDice = 2) {
   const attacker = g.current;
   const defender = g.owner[to];
   let attLoss = 0;
@@ -393,7 +426,7 @@ function resolveAttack(g: GameState, from: number, to: number, dice: number, unt
   let rounds = 0;
   let last: ReturnType<typeof rollOnce>;
   do {
-    last = rollOnce(g, from, to, dice);
+    last = rollOnce(g, from, to, dice, defenseDice);
     attLoss += last.attLoss;
     defLoss += last.defLoss;
     rounds++;
@@ -455,7 +488,14 @@ function occupy(g: GameState, count: number) {
 
 // ---------- Aktionen ----------
 
-export function applyAction(state: GameState, action: Action): GameState {
+export function applyAction(state: GameState, action: Action, now = 0): GameState {
+  const g = performAction(state, action, now);
+  // Verstärken, Kartentausch, Nachrücken und Verlegen können die Garnison vervollständigen.
+  if (g.options.goal === 'mission' && !['ended', 'draft', 'setup', 'occupy'].includes(g.phase.kind)) checkWin(g);
+  return g;
+}
+
+function performAction(state: GameState, action: Action, now: number): GameState {
   const g = cloneState(state);
   const p = g.current;
   const phase = g.phase;
@@ -465,6 +505,31 @@ export function applyAction(state: GameState, action: Action): GameState {
   };
 
   switch (action.type) {
+    case 'claim': {
+      if (phase.kind !== 'draft' || !Number.isInteger(action.territory) || g.owner[action.territory] !== -1)
+        return fail('Wähle ein freies Land.');
+      g.owner[action.territory] = p;
+      g.armies[action.territory] = 1;
+      log(g, `${g.players[p].name} besetzt ${tname(action.territory)}.`);
+      g.current = (p + 1) % g.players.length;
+      if (!g.owner.includes(-1)) {
+        const remaining = g.players.map((_, i) => STARTING_ARMIES[g.players.length] - territoryCount(g, i));
+        g.phase = { kind: 'setup', remaining, batchLeft: Math.min(3, remaining[g.current]) };
+      }
+      return g;
+    }
+    case 'selectDefense':
+    case 'defend': {
+      if (phase.kind !== 'defend') return fail('Kein Angriff offen.');
+      if (action.type === 'selectDefense' && now < phase.deadline) {
+        if (action.dice !== 1 && action.dice !== 2) return fail('Wähle einen oder zwei Würfel.');
+        g.phase = { ...phase, dice: action.dice };
+        return g;
+      }
+      g.phase = { kind: 'attack' };
+      resolveAttack(g, phase.from, phase.to, phase.attackDice, phase.blitz, phase.keep, phase.dice);
+      return g;
+    }
     case 'place': {
       mine(action.territory);
       const want = Math.max(1, Math.floor(action.count ?? 1));
@@ -549,6 +614,13 @@ export function applyAction(state: GameState, action: Action): GameState {
       if (!MAP.territories[from].neighbors.includes(to)) fail('Die Gebiete grenzen nicht aneinander.');
       if (g.owner[to] === p) fail('Das ist dein eigenes Gebiet.');
       if (g.armies[from] < 2) fail('Zum Angreifen brauchst du mindestens 2 Armeen.');
+      if (g.players[g.owner[to]].kind === 'human' && g.armies[to] > 1) {
+        g.battle = null;
+        g.phase = { kind: 'defend', from, to, dice: 2, deadline: now + DEFENSE_MS,
+          attackDice: action.type === 'attack' ? action.dice ?? 3 : 3,
+          blitz: action.type === 'blitz', keep: action.type === 'blitz' ? action.keep ?? 1 : 1 };
+        return g;
+      }
       if (action.type === 'attack') resolveAttack(g, from, to, action.dice ?? 3, false, 1);
       else resolveAttack(g, from, to, 3, true, action.keep ?? 1);
       return g;
@@ -587,5 +659,5 @@ export function applyAction(state: GameState, action: Action): GameState {
   return fail('Unbekannte Aktion.');
 }
 
-/** Wer muss gerade handeln? (In Conqueror immer der Spieler am Zug.) */
-export const actor = (g: GameState) => g.current;
+/** Wer muss gerade handeln? (Während der Verteidigung bleibt der Angreifer am Zug.) */
+export const actor = (g: GameState) => g.phase.kind === 'defend' ? g.owner[g.phase.to] : g.current;

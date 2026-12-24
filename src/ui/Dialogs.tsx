@@ -3,6 +3,7 @@ import {
   findSets, isValidSet, QUICK_GOAL, risingValue, setValue, STARTING_ARMIES, SYMBOL_INFO, territoryCount,
   type Card, type GameState,
 } from '../engine/game';
+import { missionProgress } from '../engine/missions';
 import { MAP, TERRITORY_COUNT } from '../engine/map';
 
 function Modal({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
@@ -102,6 +103,32 @@ export function LogDialog({ game, onClose }: { game: GameState; onClose: () => v
   );
 }
 
+export function MissionCard({ game, viewer }: { game: GameState; viewer: number }) {
+  const [open, setOpen] = useState(false);
+  const player = game.players[viewer];
+  const progress = missionProgress(game, viewer);
+  if (!progress) return null;
+  return (
+    <>
+      <button className="wide" onClick={() => setOpen(true)}>🎯 Meine Mission</button>
+      {open && (
+        <Modal title="Geheime Mission" onClose={() => setOpen(false)}>
+          <div className="mission-card" style={{ borderColor: player.color }}>
+            <strong style={{ color: player.color }}>{player.name}</strong>
+            <h3>{progress.title}</h3>
+            <p>{progress.detail}</p>
+            {player.mission?.kind === 'eliminate' && (
+              <small>{player.mission.target === viewer ? 'Eigene Farbe gezogen. Es gilt das Ersatzziel.' :
+                'Auch wenn ein anderer Spieler diese Armee besiegt, ist dein Auftrag erfüllt.'}</small>
+            )}
+          </div>
+          <button className="primary wide" onClick={() => setOpen(false)}>Mission verdecken</button>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function GameOver({ game, onNew, onClose }: { game: GameState; onNew: () => void; onClose: () => void }) {
   if (game.phase.kind !== 'ended') return null;
   const winner = game.phase.winner;
@@ -114,7 +141,7 @@ export function GameOver({ game, onNew, onClose }: { game: GameState; onNew: () 
       <div className="overlay-card wide-card">
         <div className="trophy">🏆</div>
         <h2><span style={{ color: w.color }}>{w.name}</span> gewinnt!</h2>
-        <p className="muted">nach {game.turn} Runden</p>
+        <p className="muted">nach {game.turn} {game.turn === 1 ? 'Runde' : 'Runden'}</p>
         <table className="results-table">
           <thead>
             <tr><th>Spieler</th><th>Gebiete</th><th>Erobert</th><th>Verluste</th><th>Status</th></tr>
@@ -131,6 +158,15 @@ export function GameOver({ game, onNew, onClose }: { game: GameState; onNew: () 
             ))}
           </tbody>
         </table>
+        {game.options.goal === 'mission' && (
+          <>
+            <h3>Aufgedeckte Missionen</h3>
+            {order.map(({ pl, i }) => (
+              <p key={i}><strong style={{ color: pl.color }}>{i === winner && '🏆 '}{pl.name}</strong> · {missionProgress(game, i)?.title}
+                {pl.mission?.kind === 'eliminate' && pl.mission.target === i && ' (eigene Farbe)'}</p>
+            ))}
+          </>
+        )}
         <div className="buttons">
           <button onClick={onClose}>Karte ansehen</button>
           <button className="primary" onClick={onNew}>Neues Spiel</button>
@@ -149,10 +185,17 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
           Erobere die ganze Welt – alle {TERRITORY_COUNT} Gebiete. Im schnellen Spiel reichen {QUICK_GOAL} Gebiete.
           Wer kein Gebiet mehr hat, scheidet aus.
         </p>
+        <h3>Geheime Mission · 3 bis 6 Spieler</h3>
+        <p>Jeder erhält einen geheimen Auftrag. Öffne „Meine Mission“, um dein Ziel und deinen Fortschritt zu sehen.
+          Wer nach der Aufstellung zuerst sein Ziel erfüllt, gewinnt sofort. Bei Gleichstand zählt die Reihenfolge ab dem Spieler am Zug.</p>
+        <p>Besetze die geforderten Kontinente, kontrolliere 24 Gebiete, sichere 18 Gebiete mit je mindestens zwei Armeen
+          oder schalte eine bestimmte Armee aus. Auch andere Spieler können sie für dich ausschalten.
+          Bei deiner eigenen Farbe gilt stattdessen das Ziel von 24 Gebieten.</p>
         <h3>Aufstellung</h3>
         <p>
-          Die Gebiete werden zufällig verteilt, in jedem steht eine Armee. Danach setzt ihr reihum je 3 weitere Armeen,
-          bis alle Startarmeen stehen ({Object.entries(STARTING_ARMIES).map(([n, a]) => `${n} Spieler: ${a}`).join(' · ')}).
+          Bei „Länder wählen“ besetzt ihr reihum ein freies Land mit einer Armee. Bei „Armeen setzen“ werden die Länder zugelost.
+          Danach setzt ihr reihum je 3 Armeen, am Ende den Rest, bis alle Startarmeen stehen. „Alles zufällig“ übernimmt beide Schritte.
+          Startarmeen ({Object.entries(STARTING_ARMIES).map(([n, a]) => `${n} Spieler: ${a}`).join(' · ')}).
         </p>
         <h3>Ein Zug</h3>
         <ol>
@@ -169,6 +212,8 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
         <h3>Kampf</h3>
         <p>
           Der Angreifer würfelt mit bis zu 3 Würfeln (höchstens eine weniger als Armeen im Gebiet), der Verteidiger mit bis zu 2.
+          Ab zwei Armeen kannst du zur Verteidigung 1 oder 2 Würfel wählen. Nach 10 Sekunden gilt die aktuelle Wahl, voreingestellt sind 2.
+          Bei Blitz gilt sie bis zum Ende des Angriffs, mit einer verbleibenden Armee würfelst du automatisch einmal.
           Die höchsten Würfel werden verglichen, dann die zweithöchsten. Wer niedriger würfelt, verliert eine Armee –
           bei Gleichstand gewinnt der Verteidiger. ⚡ <b>Blitz</b> würfelt automatisch weiter, bis das Gebiet erobert ist oder nur
           noch eine Armee übrig ist.

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { imageSize } from 'image-size';
 import type { Plugin } from 'vite';
 import { formatJson, parseJson } from './src/welt/json.ts';
-import type { WeltPositionen } from './src/welt/types.ts';
+import type { Welt, WeltPositionen } from './src/welt/types.ts';
 import { FILE, validateWelt } from './src/welt/validate.ts';
 
 const ID = 'virtual:welt';
@@ -27,6 +27,33 @@ export function readWelt(dir: string) {
   });
 }
 
+const RELIEF = 'bilder/Weltkarte_Relief.svg';
+
+// Nur die Originalpfade der flachen Ebene übernehmen, keine Texturen oder SVG-Markup.
+export function attachRelief(welt: Welt, svg: string) {
+  const box = svg.match(/<svg\b[^>]* viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+  const layer = svg.match(/<g id="territories" transform="(translate\([-,.\d ]+\))"[^>]*>([\s\S]*?)<\/g>/);
+  if (!box || !layer || !+box[1] || !+box[2]) throw new Error('Reliefkarte: viewBox oder Ebene territories fehlt');
+  const paths = new Map<string, { d: string; label: string }>();
+  for (const [tag] of layer[2].matchAll(/<path\b[^>]+>/g)) {
+    const id = tag.match(/ id="([^"]+)"/)?.[1];
+    const d = tag.match(/ d="([^"]+)"/)?.[1];
+    const label = tag.match(/ data-name="([^"]+)"/)?.[1];
+    if (!id || !d || !label || paths.has(id) || tag.includes(' transform=')) throw new Error('Ungültiger Reliefpfad: ' + id);
+    paths.set(id, { d, label });
+  }
+  const [g] = welt.gruppen;
+  if (welt.gruppen.length !== 1 || paths.size !== 42) throw new Error('Reliefkarte benötigt eine Gruppe mit 42 Flächen');
+  const transform = `translate(${g.x} ${g.y}) scale(${g.breite / +box[1]} ${g.hoehe / +box[2]}) ${layer[1]}`;
+  for (const e of welt.elemente) {
+    const path = paths.get(e.flaeche ?? '');
+    if (!path) throw new Error('Fehlende oder doppelte Relief-Fläche für ' + e.name);
+    e.kontur = { ...path, transform };
+    paths.delete(e.flaeche!);
+  }
+  if (paths.size) throw new Error('Nicht zugeordnete Relief-Flächen: ' + [...paths.keys()].join(', '));
+}
+
 type Obj = Record<string, unknown>;
 
 /** Positionen aus dem Editor in welt.json übernehmen – alles andere bleibt, wie es ist */
@@ -34,7 +61,7 @@ function savePositions(dir: string, pos: WeltPositionen) {
   const file = path.join(dir, FILE);
   type Bereich = Obj & { elemente: Obj[] };
   const root = parseJson(fs.readFileSync(file, 'utf8')).value as { gruppen: (Obj & { bereiche: Bereich[] })[]; verbindungen: unknown[] };
-  const round = (n: number) => Math.round(n * 10) / 10;
+  const round = (n: number) => Math.round(n * 1000) / 1000;
   const gruppen = new Map(pos.gruppen.map((g) => [g.id, g]));
   const elemente = new Map(pos.elemente.map((e) => [e.id, e]));
   for (const g of root.gruppen) {
@@ -86,6 +113,11 @@ export function weltPlugin(): Plugin {
       if (!welt) {
         if (build) this.error(`Die Welt in welt/${FILE} ist ungültig:\n- ${errors.join('\n- ')}`);
         return `export default ${JSON.stringify({ ok: false, errors })};`;
+      }
+      if (welt.elemente.some((e) => e.flaeche)) {
+        const file = path.join(dir, RELIEF);
+        this.addWatchFile(file);
+        attachRelief(welt, fs.readFileSync(file, 'utf8'));
       }
       // Bilder als Assets einbinden: im Build mit Hash-Namen, im Dev direkt aus welt/
       const files = [...new Set([...welt.gruppen.map((g) => g.bild), ...welt.figuren.map((f) => f.bild)])];

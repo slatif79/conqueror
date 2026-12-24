@@ -3,12 +3,15 @@ import { aiAction, type AiMemo } from './ai';
 import { applyAction, type Action, type GameState } from './game';
 
 const DELAY: Record<Action['type'], number> = {
+  claim: 650,
+  defend: 0,
+  selectDefense: 0,
   place: 450,
   unplace: 200,
   trade: 1100,
   endReinforce: 500,
-  attack: 800,
-  blitz: 1000,
+  attack: 1800,
+  blitz: 1800,
   occupy: 600,
   endAttack: 500,
   fortify: 900,
@@ -34,13 +37,15 @@ export function planAi(g: GameState, memo: AiMemo, newTurn: boolean): AiPlan {
   }
   const setupPlace = g.phase.kind === 'setup';
   const delay = setupPlace ? 220 : DELAY[action.type] + (newTurn ? TURN_START : 0);
-  return { action, delay };
+  // Den letzten Kampf sichtbar lassen, auch vor Nachrücken und Phasenwechsel.
+  const afterBattle = g.battle?.id === g.seq;
+  return { action, delay: afterBattle ? Math.max(delay, 2600) : delay };
 }
 
 /** Aktion ausführen; bei einem Fehler das Spiel mit einer sicheren Aktion weiterführen */
-export function applyAi(g: GameState, action: Action): GameState {
+export function applyAi(g: GameState, action: Action, now = 0): GameState {
   try {
-    return applyAction(g, action);
+    return applyAction(g, action, now);
   } catch (e) {
     console.error('KI-Fehler', e, action);
     for (const fallback of [{ type: 'endAttack' }, { type: 'endTurn' }, { type: 'occupy', count: 999 }] as Action[]) {

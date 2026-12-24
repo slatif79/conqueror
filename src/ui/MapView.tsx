@@ -3,6 +3,7 @@ import type { GameState } from '../engine/game';
 import { FIGURE_SIZE, HIT_RADIUS, MAP, RADIUS, type Point } from '../engine/map';
 import { usePanZoom } from './usePanZoom';
 
+const relief = !!MAP.territories[0]?.kontur;
 const B = MAP.bounds;
 const VIEWBOX = `${B.x} ${B.y} ${B.width} ${B.height}`;
 const CX = B.x + B.width / 2;
@@ -45,6 +46,17 @@ export function SeaPattern({ id, s = 22 }: { id: string; s?: number }) {
     </pattern>
   );
 }
+
+// Zusätzliche Mittelmeerrouten in Originalkoordinaten der SVG.
+const mediterranean = [
+  { to: '5-WES', x: 500, y1: 371, y2: 383 },
+  { to: '5-SUE', x: 539, y1: 365, y2: 379 },
+];
+const africa = MAP.territories.find(t => t.key === '3-NOR');
+const extraRoutes = mediterranean.filter(route => MAP.links.some(l =>
+  l.sea && [l.a, l.b].includes(africa?.id ?? -1) &&
+  [l.a, l.b].some(id => MAP.territories[id].key === route.to)
+));
 
 /** Meer, Seewege und Bilder ändern sich während des Spiels nie */
 const StaticBack = memo(function StaticBack() {
@@ -96,6 +108,11 @@ export function MapView({ game, highlight, onTerritory, attack }: {
 
   const click = (e: MouseEvent) => {
     if (wasDragged() || !groupRef.current) return;
+    if (relief) {
+      const id = (e.target as Element).getAttribute('data-territory');
+      if (id !== null) onTerritory(Number(id));
+      return;
+    }
     const t = nearestTerritory(toWorld(groupRef.current, e.clientX, e.clientY));
     if (t !== null) onTerritory(t);
   };
@@ -105,7 +122,7 @@ export function MapView({ game, highlight, onTerritory, attack }: {
     || (highlight.continent != null && MAP.territories[t].continent !== highlight.continent);
 
   return (
-    <div className="map-wrap">
+    <div className={relief ? 'map-wrap relief' : 'map-wrap'}>
       <svg ref={svgRef} className="map" viewBox={VIEWBOX} preserveAspectRatio="xMidYMid meet">
         <defs>
           <radialGradient id="seaGrad" cx="50%" cy="45%" r="75%">
@@ -114,9 +131,9 @@ export function MapView({ game, highlight, onTerritory, attack }: {
           </radialGradient>
           <SeaPattern id="seaHex" />
         </defs>
-        <rect x={B.x - B.width} y={B.y - B.height} width={B.width * 3} height={B.height * 3} fill="url(#seaGrad)" />
+        {!relief && <rect x={B.x - B.width} y={B.y - B.height} width={B.width * 3} height={B.height * 3} fill="url(#seaGrad)" />}
         <g ref={groupRef} transform={`translate(${view.tx} ${view.ty}) scale(${view.scale})`} onClick={click}>
-          <StaticBack />
+          {!relief && <StaticBack />}
           {/* Bilder (Gruppen): beim Hervorheben eines Kontinents bleibt nur sein Bild hell –
               teilen sich mehrere Kontinente ein Bild, dunkeln Kreise und Figuren der anderen ab */}
           {MAP.images.map((img) => (
@@ -131,12 +148,41 @@ export function MapView({ game, highlight, onTerritory, attack }: {
               className={highlight.continent != null && !img.continents.includes(highlight.continent) ? 'cont-img dim' : 'cont-img'}
             />
           ))}
-          {/* Klickflächen: doppelter Kreisradius */}
-          {MAP.territories.map((t) => (
+          {africa?.kontur && (
+            <g transform={africa.kontur.transform} pointerEvents="none">
+              {extraRoutes.map(({ to, x, y1, y2 }) => (
+                <g key={to} stroke="#10232c" fill="#dce7d1">
+                  <path d={`M${x} ${y1}V${y2}`} strokeWidth={2.2} />
+                  <path d={`M${x} ${y1}V${y2}`} stroke="#c6d6c6" strokeWidth={1.25} strokeDasharray="3 1.5" />
+                  <circle cx={x} cy={y1} r={1.5} />
+                  <circle cx={x} cy={y2} r={1.5} />
+                </g>
+              ))}
+            </g>
+          )}
+          {attack && MAP.territories[attack.to].kontur && (
+            <path key={`pulse-${attack.key}`} className="attack-pulse" pointerEvents="none"
+              d={MAP.territories[attack.to].kontur?.d} transform={MAP.territories[attack.to].kontur?.transform}
+              fillRule="evenodd" />
+          )}
+          {/* SVG-Flächen teilen den Bildtransform. Nur ältere Karten nutzen Kreise. */}
+          {MAP.territories.map((t) => t.kontur ? (
+            <path
+              key={t.id}
+              data-territory={t.id}
+              d={t.kontur.d}
+              transform={t.kontur.transform}
+              fillRule="evenodd"
+              pointerEvents="fill"
+              className={`hit ${clickable.has(t.id) || targets.has(t.id) ? 'can' : ''} ${isDim(t.id) ? 'muted-land' : ''}`}
+            >
+              <title>{t.kontur.label}</title>
+            </path>
+          ) : (
             <circle key={t.id} cx={t.center.x} cy={t.center.y} r={HIT_RADIUS} className={`hit ${clickable.has(t.id) || targets.has(t.id) ? 'can' : ''}`} />
           ))}
           {MAP.territories.map((t) => {
-            const fig = MAP.figures[game.players[game.owner[t.id]].figure];
+            const fig = MAP.figures[game.players[game.owner[t.id]]?.figure];
             return fig ? (
               <image
                 key={t.id}
@@ -151,10 +197,11 @@ export function MapView({ game, highlight, onTerritory, attack }: {
           })}
           {MAP.territories.map((t) => {
             const n = game.armies[t.id];
+            if (game.owner[t.id] === -1) return null;
             return (
               <g key={t.id} className={`badge ${isDim(t.id) ? 'dim' : ''}`} transform={`translate(${t.center.x} ${t.center.y})`}>
-                <circle r={n >= 100 ? RADIUS * 1.2 : RADIUS} fill={game.players[game.owner[t.id]].color} />
-                <text key={n} className="army-num">{n}</text>
+                <circle r={!relief && n >= 100 ? RADIUS * 1.2 : RADIUS} fill={game.players[game.owner[t.id]].color} />
+                <text key={n} className="army-num" style={relief ? { fontSize: Math.min(30, 63 / String(n).length) } : undefined}>{n}</text>
               </g>
             );
           })}
