@@ -466,11 +466,6 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
       <div className="layout">
         <main className="main">
           <MapView game={game} highlight={highlight} onTerritory={onTerritory} attack={attack} />
-          {battle && (
-            <div className="battle-corner">
-              <BattleDice key={battle.id} game={game} battle={battle} />
-            </div>
-          )}
           {phase.kind !== 'draft' && phase.kind !== 'setup' && phase.kind !== 'ended' && (
             <div key={turnKey} className="turn-banner">
               {online && p === seat ? <span style={{ color: me.color }}>Du bist am Zug</span> : <><span style={{ color: me.color }}>{me.name}</span> ist am Zug</>}
@@ -478,13 +473,20 @@ export function GameScreen({ game, send, fast, onQuit, seat, aiSeats = [], offli
           )}
           {error && <div className="toast error">{error}</div>}
         </main>
-        <aside className="side">
-          <PlayerList game={game} seat={seat} aiSeats={aiSeats} offlineSeats={offlineSeats} />
-          {phasePanel()}
-          {phase.kind !== 'ended' && game.options.goal === 'mission' && missionViewer !== null && (
-            <MissionCard key={missionViewer} game={game} viewer={missionViewer} />
+        <aside className="side game-side">
+          {battle && (
+            <div className="battle-corner">
+              <BattleDice key={battle.id} game={game} battle={battle} />
+            </div>
           )}
-          <ContinentLegend game={game} onHover={setHoverCont} />
+          <div className="side-scroll">
+            <PlayerList game={game} seat={seat} aiSeats={aiSeats} offlineSeats={offlineSeats} />
+            {phasePanel()}
+            {phase.kind !== 'ended' && game.options.goal === 'mission' && missionViewer !== null && (
+              <MissionCard key={missionViewer} game={game} viewer={missionViewer} />
+            )}
+            <ContinentLegend game={game} onHover={setHoverCont} />
+          </div>
         </aside>
       </div>
       {dialog === 'cards' && (

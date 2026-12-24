@@ -107,7 +107,7 @@ button.wide { width: 100%; margin-top: 14px; }
 .icon-btn { min-height: 36px; min-width: 40px; padding: 0 10px; }
 .icon-btn.active { background: var(--accent); color: #1a1405; }
 
-.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 360px; }
+.layout { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 360px; }
 .main { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 .side {
   background: var(--panel);
@@ -235,6 +235,17 @@ path.hit.muted-land { fill: #06172866; }
   max-width: 90%;
   text-align: center;
 }
+
+@media (max-width: 380px) {
+  .topbar { gap: 4px; padding-inline: 5px; }
+  .topbar h1 { font-size: 0.92rem; }
+  .top-actions { gap: 3px; }
+  .top-actions .icon-btn { min-width: 36px; padding-inline: 4px; }
+}
+
+/* Die Würfel bleiben beim Scrollen der Spielsteuerung sichtbar. */
+.game-side { min-height: 0; min-width: 0; overflow: visible; padding: 0; gap: 0; }
+.side-scroll { min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 
 /* ---------- Kampf ---------- */
 .battle-corner { position: absolute; left: 10px; bottom: 10px; pointer-events: none; }
@@ -393,10 +404,20 @@ path.hit.muted-land { fill: #06172866; }
   .player { flex: 1 1 45%; font-size: 0.75rem; padding: 4px 6px; gap: 5px; }
   .pstats { gap: 6px; font-size: 0.72rem; }
   .pstats .muted, .level-tag { display: none; }
-  .battle { min-width: 140px; padding: 8px 10px; }
-  .die3d-wrap { --size: 24px; }
   .zoom-controls { gap: 4px; right: 6px; bottom: 6px; }
   .zoom-controls button { width: 34px; min-height: 34px; font-size: 1rem; }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .battle-corner { position: static; flex: none; }
+  .battle { min-width: 0; padding: 7px 10px; border-radius: 0; box-shadow: none; }
+  .battle-head { font-size: 0.75rem; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .battle-head span:last-child { text-align: right; }
+  .battle-dice { gap: 8px; padding: 0; }
+  .dice-col { flex-direction: row; gap: 5px; }
+  .die3d-wrap { --size: 23px; }
+  .battle-result { font-size: 0.88rem; margin-top: 5px; }
+  .battle-won { font-size: 0.8rem; margin-top: 0; }
 }
 
 /* Im Querformat die volle Höhe nutzen und keine Länder mit Zoomtasten verdecken. */
